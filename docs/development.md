@@ -32,3 +32,7 @@ pnpm run apps:version:check  # 校验版本号一致性
 - [开发工具入口](../.dev-tools/README.md)
 - [长期验证原子](../.dev-tools/general-verification-tools/README.md)
 - [测试数据生成器](../.dev-tools/eucli-testdata/README.md)
+
+<!-- edm-dep: package.json @ 15f1af3c57c9 -->
+<!-- edm-dep: fw-app.json @ 5a48dcd718fd -->
+<!-- edm-dep: eucli-run.json @ 15f1af3c57c9 -->

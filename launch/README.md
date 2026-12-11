@@ -27,3 +27,5 @@
 | `instance` | 实例名，追加到程序标识后区分单实例锁 | 用默认标识 |
 | `dataDir` | 实例根目录（绝对路径），承载 `data` 与 `webview2` | 程序本体旁边 |
 | `devServerPort` | 开发时前端开发服务器端口 | 1434 |
+
+<!-- edm-dep: launch/launch.example.json @ 15f1af3c57c9 -->
