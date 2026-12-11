@@ -20,9 +20,7 @@ export function SettingsTabs<T extends string>(props: SettingsTabsProps<T>) {
     const item = items[index]
     if (!item) return
     onChange(item.id)
-    requestAnimationFrame(() => {
-      document.getElementById(`reference-settings-tab-${item.id}`)?.focus()
-    })
+    document.getElementById(`reference-settings-tab-${item.id}`)?.focus()
   }, [items, onChange])
 
   const onKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {

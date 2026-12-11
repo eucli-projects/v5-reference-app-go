@@ -19,6 +19,7 @@ import (
 const (
 	dataSchemaVersion = 1
 	dataVersion       = 1
+	defaultMessage    = "Hello from v5-reference-app-go"
 	settingsFile      = "settings.json"
 	metaFile          = "_meta.json"
 	migrationsFile    = "_migrations.json"
@@ -97,8 +98,20 @@ func run() error {
 		return fmt.Errorf("failed to bind local websocket: %w", err)
 	}
 
+	server := &http.Server{Handler: newHTTPHandler(token, svc)}
+
+	addr := listener.Addr().(*net.TCPAddr)
+	if err := writeReady(addr.Port); err != nil {
+		return err
+	}
+	log.Printf("ready {\"url\":\"ws://127.0.0.1:%d\"}", addr.Port)
+
+	return server.Serve(listener)
+}
+
+func newHTTPHandler(token string, svc *service) http.Handler {
 	upgrader := websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }}
-	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("token") != token {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -108,13 +121,7 @@ func run() error {
 			return
 		}
 		go handleConnection(conn, svc)
-	})}
-
-	addr := listener.Addr().(*net.TCPAddr)
-	writeReady(addr.Port)
-	log.Printf("ready {\"url\":\"ws://127.0.0.1:%d\"}", addr.Port)
-
-	return server.Serve(listener)
+	})
 }
 
 func newService() (*service, error) {
@@ -130,7 +137,7 @@ func newService() (*service, error) {
 }
 
 func handleConnection(conn *websocket.Conn, svc *service) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	for {
 		var frame requestFrame
 		if err := conn.ReadJSON(&frame); err != nil {
@@ -164,11 +171,19 @@ func (svc *service) dispatch(method string, params json.RawMessage) (any, error)
 
 	switch method {
 	case "reference.health":
-		return map[string]any{"ok": true, "dataDir": svc.dataDir, "time": time.Now().UTC().Format(time.RFC3339)}, nil
+		return map[string]any{
+			"ok":            true,
+			"schemaVersion": dataSchemaVersion,
+			"dataVersion":   dataVersion,
+			"dataDir":       svc.dataDir,
+			"time":          nowText(),
+		}, nil
 	case "reference.echo":
 		var payload any
 		if len(params) > 0 {
-			_ = json.Unmarshal(params, &payload)
+			if err := json.Unmarshal(params, &payload); err != nil {
+				return nil, fmt.Errorf("invalid echo payload: %w", err)
+			}
 		}
 		return map[string]any{"echo": payload}, nil
 	case "reference.settings.get":
@@ -177,8 +192,10 @@ func (svc *service) dispatch(method string, params json.RawMessage) (any, error)
 		var payload struct {
 			Message string `json:"message"`
 		}
-		if err := json.Unmarshal(params, &payload); err != nil && len(params) > 0 {
-			return nil, fmt.Errorf("invalid settings payload: %w", err)
+		if len(params) > 0 {
+			if err := json.Unmarshal(params, &payload); err != nil {
+				return nil, fmt.Errorf("invalid settings payload: %w", err)
+			}
 		}
 		return svc.saveSettings(payload.Message)
 	default:
@@ -196,9 +213,15 @@ func (svc *service) ensureReady() error {
 	if err := svc.runMigrations(); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(svc.dataDir, settingsFile)); errors.Is(err, os.ErrNotExist) {
-		_, err = svc.saveSettings("Hello from v5-reference-app-go")
+	settingsPath := filepath.Join(svc.dataDir, settingsFile)
+	if _, err := os.Stat(settingsPath); errors.Is(err, os.ErrNotExist) {
+		_, err = svc.saveSettings(defaultMessage)
 		return err
+	} else if err != nil {
+		return fmt.Errorf("stat settings failed: %w", err)
+	}
+	if _, err := svc.readSettings(); err != nil {
+		return fmt.Errorf("read settings failed: %w", err)
 	}
 	return nil
 }
@@ -239,7 +262,7 @@ func (svc *service) readSettings() (appSettings, error) {
 func (svc *service) saveSettings(message string) (appSettings, error) {
 	settings := appSettings{SchemaVersion: dataSchemaVersion, DataVersion: dataVersion, Message: strings.TrimSpace(message), UpdatedAt: nowText()}
 	if settings.Message == "" {
-		settings.Message = "Hello from v5-reference-app-go"
+		settings.Message = defaultMessage
 	}
 	if err := writeJSON(filepath.Join(svc.dataDir, settingsFile), settings); err != nil {
 		return appSettings{}, err
@@ -247,7 +270,7 @@ func (svc *service) saveSettings(message string) (appSettings, error) {
 	return settings, nil
 }
 
-func writeReady(port int) {
+func writeReady(port int) error {
 	ready := map[string]any{
 		"type": "ready",
 		"ipc": map[string]any{
@@ -257,8 +280,12 @@ func writeReady(port int) {
 			"protocolVersion": 1,
 		},
 	}
-	line, _ := json.Marshal(ready)
+	line, err := json.Marshal(ready)
+	if err != nil {
+		return fmt.Errorf("marshal ready frame failed: %w", err)
+	}
 	fmt.Println(string(line))
+	return nil
 }
 
 func readJSON(path string, target any) error {

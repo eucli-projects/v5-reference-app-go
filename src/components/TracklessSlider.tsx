@@ -11,18 +11,22 @@ type TracklessSliderProps = {
   disabled?: boolean
 }
 
-function clamp(value: number, min: number, max: number) {
+export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-function decimalPlaces(value: number) {
+export function decimalPlaces(value: number): number {
   const text = String(value)
   const dotIndex = text.indexOf('.')
   return dotIndex === -1 ? 0 : text.length - dotIndex - 1
 }
 
-function snapValue(value: number, min: number, max: number, step: number) {
-  const next = min + Math.round((value - min) / step) * step
+export function snapValue(value: number, min: number, max: number, step: number): number {
+  const bounded = clamp(value, min, max)
+  if (!Number.isFinite(step) || step <= 0 || max <= min) {
+    return bounded
+  }
+  const next = min + Math.round((bounded - min) / step) * step
   return Number(clamp(next, min, max).toFixed(decimalPlaces(step)))
 }
 

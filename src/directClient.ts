@@ -1,12 +1,18 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { DirectClient } from './types'
 
-type BackendEndpoint = {
+export type BackendEndpoint = {
   mode: 'direct'
   transport: 'local-websocket'
   url: string
   token: string
   protocolVersion: number
+}
+
+export type DevEndpoint = {
+  url: string
+  token: string
+  dataDir: string
 }
 
 type PendingRequest = {
@@ -21,7 +27,45 @@ const RECONNECT_DELAY_MS = 300
 const RESUME_GAP_MS = 45_000
 const RESUME_CHECK_INTERVAL_MS = 10_000
 
-function endpointUrlWithToken(endpoint: BackendEndpoint): string {
+/** 判断当前渲染环境是否由 Tauri 宿主托管；浏览器开发模式返回 false。 */
+export function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
+
+/** 读取 Vite 开发服务器提供的只读桥接信息；仅在浏览器开发模式调用。 */
+export async function readDevEndpoint(): Promise<DevEndpoint> {
+  const response = await fetch('/__v5_reference_app_go_dev_endpoint', { cache: 'no-store' })
+  if (!response.ok) throw new Error(`开发桥接端点不可用（HTTP ${response.status}）`)
+  const payload = (await response.json()) as Partial<DevEndpoint>
+  if (typeof payload.url !== 'string' || !payload.url.startsWith('ws://127.0.0.1:')) {
+    throw new Error('开发桥接端点返回的 url 不合法')
+  }
+  if (typeof payload.token !== 'string' || !payload.token) {
+    throw new Error('开发桥接端点返回的 token 缺失')
+  }
+  if (typeof payload.dataDir !== 'string' || !payload.dataDir) {
+    throw new Error('开发桥接端点返回的 dataDir 缺失')
+  }
+  return { url: payload.url, token: payload.token, dataDir: payload.dataDir }
+}
+
+function isBrowserDevMode(): boolean {
+  return import.meta.env.DEV && !isTauriRuntime()
+}
+
+async function resolveBackendEndpoint(): Promise<BackendEndpoint> {
+  if (!isBrowserDevMode()) return invoke<BackendEndpoint>('backend_endpoint')
+  const endpoint = await readDevEndpoint()
+  return {
+    mode: 'direct',
+    transport: 'local-websocket',
+    url: endpoint.url,
+    token: endpoint.token,
+    protocolVersion: 1,
+  }
+}
+
+export function endpointUrlWithToken(endpoint: BackendEndpoint): string {
   if (endpoint.mode !== 'direct') throw new Error('后台 endpoint mode 必须是 direct')
   if (endpoint.transport !== 'local-websocket') throw new Error('后台 endpoint transport 必须是 local-websocket')
   if (endpoint.protocolVersion !== 1) throw new Error('后台 endpoint protocolVersion 必须是 1')
@@ -131,7 +175,7 @@ class ReferenceDirectClient implements DirectClient {
   }
 
   private async connect(): Promise<void> {
-    const endpoint = await invoke<BackendEndpoint>('backend_endpoint')
+    const endpoint = await resolveBackendEndpoint()
     const ws = new WebSocket(endpointUrlWithToken(endpoint))
     this.ws = ws
     ws.addEventListener('message', event => this.handleMessage(event))

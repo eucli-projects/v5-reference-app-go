@@ -3,13 +3,14 @@ import path from 'node:path'
 import process from 'node:process'
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { resolveBuildLocations } from './lib/build-locations.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const appDir = path.resolve(__dirname, '..')
 const backendDir = path.join(appDir, 'backend-go')
-const tauriDir = path.join(appDir, 'src-tauri')
-const binariesDir = path.join(tauriDir, 'binaries')
-const debugDir = path.join(tauriDir, 'target', 'debug')
+const binariesDir = path.join(appDir, 'src-tauri', 'binaries')
+const targetDir = resolveBuildLocations().rustTargetDir
+const debugDir = path.join(targetDir, 'debug')
 
 function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {

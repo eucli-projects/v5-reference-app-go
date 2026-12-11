@@ -62,7 +62,7 @@ export function ReferenceTopbar(props: ReferenceTopbarProps) {
   }, [onStartDragging])
 
   return (
-    <header className="reference-topbar" onPointerDown={onPointerDown}>
+    <header className="reference-topbar" data-area="topbar" onPointerDown={onPointerDown}>
       {page === 'settings' ? (
         <button type="button" className="reference-icon-button" onClick={onBack} aria-label="返回主页">
           <IconBack />

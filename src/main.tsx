@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { createDirectClient } from './directClient'
+import { createDirectClient, isTauriRuntime, readDevEndpoint } from './directClient'
 import { ReferenceTopbar } from './ReferenceTopbar'
 import { SettingsPage } from './SettingsPage'
 import type { DataDirStatus, DirectClient, FwLaunchInfo, ReferenceSettings } from './types'
@@ -11,7 +11,9 @@ import { DEFAULT_LAUNCH_INFO } from './types'
 import { installExternalLinkGuard } from './externalLinkGuard'
 import './styles.css'
 
-const appWindow = getCurrentWindow()
+function currentAppWindow() {
+  return isTauriRuntime() ? getCurrentWindow() : null
+}
 
 function errorMessage(error: unknown, fallback: string): string {
   return String((error as { message?: string })?.message || error || fallback)
@@ -35,10 +37,25 @@ function App() {
   const markAppReady = React.useCallback(() => {
     if (readyRef.current) return
     readyRef.current = true
+    if (!isTauriRuntime()) return
     void invoke('app_ready').catch(() => {})
   }, [])
 
   const refreshStatus = React.useCallback(async () => {
+    if (!isTauriRuntime()) {
+      const endpoint = await readDevEndpoint().catch(() => null)
+      const next: DataDirStatus | null = endpoint
+        ? {
+            dataDir: endpoint.dataDir,
+            defaultDataDir: endpoint.dataDir,
+            configuredDataDir: endpoint.dataDir,
+            writable: true,
+            error: null,
+          }
+        : null
+      setStatus(next)
+      return next
+    }
     const next = await invoke<DataDirStatus>('data_dir_status').catch(() => null)
     setStatus(next)
     return next
@@ -51,7 +68,7 @@ function App() {
     client?.close()
     setClient(null)
     try {
-      if (options?.restartBackend) await invoke('restart_backend')
+      if (options?.restartBackend && isTauriRuntime()) await invoke('restart_backend')
       const nextClient = await createDirectClient()
       const [nextSettings, nextHealth] = await Promise.all([
         nextClient.request<ReferenceSettings>('reference.settings.get'),
@@ -79,10 +96,12 @@ function App() {
   React.useEffect(() => {
     let cancelled = false
     void (async () => {
-      const [nextLaunchInfo, nextInitialCommand] = await Promise.all([
-        invoke<FwLaunchInfo>('fw_launch_info').catch(() => DEFAULT_LAUNCH_INFO),
-        invoke<string | null>('fw_initial_command').catch(() => null),
-      ])
+      const [nextLaunchInfo, nextInitialCommand] = isTauriRuntime()
+        ? await Promise.all([
+            invoke<FwLaunchInfo>('fw_launch_info').catch(() => DEFAULT_LAUNCH_INFO),
+            invoke<string | null>('fw_initial_command').catch(() => null),
+          ])
+        : [DEFAULT_LAUNCH_INFO, null]
       if (cancelled) return
       setLaunchInfo(nextLaunchInfo)
       setInitialCommand(nextInitialCommand)
@@ -95,6 +114,7 @@ function App() {
   }, [])
 
   React.useEffect(() => {
+    if (!isTauriRuntime()) return
     let unlisten: (() => void) | null = null
     let cancelled = false
     void listen<{ command?: string }>('fw-app-command', event => {
@@ -121,6 +141,7 @@ function App() {
     try {
       const saved = await client.request<ReferenceSettings>('reference.settings.save', { message })
       setSettings(saved)
+      setMessage(saved.message)
     } catch (e) {
       setError(errorMessage(e, '保存设置失败'))
     } finally {
@@ -129,6 +150,7 @@ function App() {
   }, [client, message])
 
   const pickDataDir = React.useCallback(async () => {
+    if (!isTauriRuntime()) return
     setBusy(true)
     setError(null)
     try {
@@ -145,39 +167,41 @@ function App() {
   }, [connect, refreshStatus])
 
   return (
-    <main className="reference-app">
+    <main className="reference-app" data-backend-phase={phase}>
       <ReferenceTopbar
         page={page}
         standalone={launchInfo.standalone}
         onBack={() => setPage('home')}
         onOpenSettings={() => setPage('settings')}
-        onStartDragging={() => appWindow.startDragging()}
+        onStartDragging={() => currentAppWindow()?.startDragging()}
         windowActions={{
-          minimize: () => appWindow.minimize(),
-          toggleMaximize: () => appWindow.toggleMaximize(),
-          closeToTray: () => invoke('hide_to_tray'),
+          minimize: () => currentAppWindow()?.minimize(),
+          toggleMaximize: () => currentAppWindow()?.toggleMaximize(),
+          closeToTray: () => (isTauriRuntime() ? invoke('hide_to_tray') : undefined),
         }}
       />
 
-      {page === 'settings' ? (
-        <SettingsPage
-          launchInfo={launchInfo}
-          initialCommand={initialCommand}
-          runtimeCommand={runtimeCommand}
-          status={status}
-          settings={settings}
-          message={message}
-          health={health}
-          client={client}
-          phase={phase}
-          busy={busy}
-          error={error}
-          onMessageChange={setMessage}
-          onSaveSettings={saveSettings}
-          onPickDataDir={pickDataDir}
-          onRestartBackend={() => connect({ restartBackend: true })}
-        />
-      ) : null}
+      <div className="reference-content" data-area="content">
+        {page === 'settings' ? (
+          <SettingsPage
+            launchInfo={launchInfo}
+            initialCommand={initialCommand}
+            runtimeCommand={runtimeCommand}
+            status={status}
+            settings={settings}
+            message={message}
+            health={health}
+            client={client}
+            phase={phase}
+            busy={busy}
+            error={error}
+            onMessageChange={setMessage}
+            onSaveSettings={saveSettings}
+            onPickDataDir={pickDataDir}
+            onRestartBackend={() => connect({ restartBackend: true })}
+          />
+        ) : null}
+      </div>
     </main>
   )
 }

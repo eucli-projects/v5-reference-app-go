@@ -7,6 +7,7 @@ mod control_server;
 mod data_dir;
 mod external_link_guard;
 mod fw_window;
+mod launch_config;
 mod native_dialog;
 mod shutdown;
 mod single_instance;
@@ -107,7 +108,18 @@ fn desktop_identifier() -> &'static str {
 
 fn main() {
     let fw_args = parse_fw_args();
-    let desktop_identifier = desktop_identifier().to_string();
+    let launch = match launch_config::init() {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("[v5-reference-app-go] {error}");
+            std::process::exit(1);
+        }
+    };
+    let desktop_identifier = launch.desktop_identifier(desktop_identifier());
+    if let Err(error) = launch.configure_webview_dir() {
+        eprintln!("[v5-reference-app-go] {error}");
+        std::process::exit(1);
+    }
     if single_instance::forward_to_existing_instance(&fw_args, &desktop_identifier) {
         return;
     }
