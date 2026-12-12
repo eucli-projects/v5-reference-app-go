@@ -300,7 +300,17 @@ function createChromeDevtoolsDriver(cdpPort) {
 const WINDOW_PROBE_SCRIPT = `$ErrorActionPreference = 'Stop'
 $appDir = $env:VERIFY_DESKTOP_APP_DIR
 $dataDir = $env:VERIFY_DESKTOP_DATA_DIR
+$expectedWebviewDir = $env:VERIFY_DESKTOP_WEBVIEW_DIR
+$poisonWebviewDir = $env:VERIFY_DESKTOP_POISON_WEBVIEW_DIR
 $exeName = $env:VERIFY_DESKTOP_EXE_NAME
+
+function Test-PathUnder([string]$candidate, [string]$baseDir) {
+    if ([string]::IsNullOrWhiteSpace($candidate) -or [string]::IsNullOrWhiteSpace($baseDir)) { return $false }
+    $normCandidate = $candidate.TrimEnd('\\', '/')
+    $normBase = $baseDir.TrimEnd('\\', '/')
+    if ($normCandidate.Equals($normBase, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    return $normCandidate.StartsWith($normBase + '\\', [System.StringComparison]::OrdinalIgnoreCase) -or $normCandidate.StartsWith($normBase + '/', [System.StringComparison]::OrdinalIgnoreCase)
+}
 
 Add-Type -TypeDefinition @'
 using System;
@@ -378,26 +388,29 @@ foreach ($proc in @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview
             elseif ($match.Groups[2].Success) { $userDataDirs += $match.Groups[2].Value }
         }
     }
+    $usesExpectedWebviewDir = $false
+    $usesPoisonWebviewDir = [bool]($commandLine -and $poisonWebviewDir -and $commandLine.IndexOf($poisonWebviewDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+    foreach ($dir in $userDataDirs) {
+        if (Test-PathUnder $dir $expectedWebviewDir) { $usesExpectedWebviewDir = $true }
+        if (Test-PathUnder $dir $poisonWebviewDir) { $usesPoisonWebviewDir = $true }
+    }
     $webviewProcesses += [pscustomobject]@{
         pid = $proc.ProcessId
         userDataDirs = $userDataDirs
-        referencesLeaseDataDir = [bool]($commandLine -and $commandLine.IndexOf($dataDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+        usesExpectedWebviewDir = $usesExpectedWebviewDir
+        usesPoisonWebviewDir = $usesPoisonWebviewDir
+        referencesLeaseDataDir = [bool]($commandLine -and $commandLine.IndexOf($expectedWebviewDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
         commandLine = $commandLine
     }
 }
-$leaseUserDataDirProcessCount = 0
-foreach ($proc in $webviewProcesses) {
-    foreach ($dir in $proc.userDataDirs) {
-        if ($dir.StartsWith($dataDir, [System.StringComparison]::OrdinalIgnoreCase)) {
-            $leaseUserDataDirProcessCount += 1
-            break
-        }
-    }
-}
+$leaseUserDataDirProcessCount = @($webviewProcesses | Where-Object { $_.usesExpectedWebviewDir }).Count
+$poisonUserDataDirProcessCount = @($webviewProcesses | Where-Object { $_.usesPoisonWebviewDir }).Count
 
 [pscustomobject]@{
     appDir = $appDir
     dataDir = $dataDir
+    expectedWebviewDir = $expectedWebviewDir
+    poisonWebviewDir = $poisonWebviewDir
     processCount = $appProcesses.Count
     pids = $pids
     windows = $windows
@@ -407,6 +420,7 @@ foreach ($proc in $webviewProcesses) {
     mainWindowHandles = $mainWindowHandles
     webviewProcessCount = $webviewProcesses.Count
     leaseUserDataDirProcessCount = $leaseUserDataDirProcessCount
+    poisonUserDataDirProcessCount = $poisonUserDataDirProcessCount
     webviewProcesses = $webviewProcesses
 } | ConvertTo-Json -Depth 8 -Compress
 `
@@ -423,7 +437,7 @@ function parseJsonOutput(output, label) {
   }
 }
 
-function runWindowProbe(appDir, dataDir, tempDir) {
+function runWindowProbe(appDir, dataDir, tempDir, expectedWebviewDir, poisonWebviewDir) {
   if (!IS_WINDOWS) throw new Error('静默隐藏窗口验收只支持 Windows 平台')
   const scriptPath = path.join(tempDir, 'verify-desktop-silent.window-probe.ps1')
   fs.writeFileSync(scriptPath, WINDOW_PROBE_SCRIPT, 'utf8')
@@ -437,6 +451,8 @@ function runWindowProbe(appDir, dataDir, tempDir) {
         ...process.env,
         VERIFY_DESKTOP_APP_DIR: appDir,
         VERIFY_DESKTOP_DATA_DIR: dataDir,
+        VERIFY_DESKTOP_WEBVIEW_DIR: expectedWebviewDir,
+        VERIFY_DESKTOP_POISON_WEBVIEW_DIR: poisonWebviewDir,
         VERIFY_DESKTOP_EXE_NAME: APP_EXE_NAME,
       },
     })
@@ -466,6 +482,8 @@ async function runInner() {
   const instance = String(process.env.EUCLI_INST_INSTANCE ?? '')
   const session = sessionName(leaseId)
   const appDir = path.join(tempDir, 'app')
+  const expectedWebviewDir = path.join(dataDir, 'webview2')
+  const poisonWebviewDir = path.join(tempDir, 'poison-webview2-env')
   const cdpUrl = `http://127.0.0.1:${cdpPort}`
 
   fs.mkdirSync(evidenceDir, { recursive: true })
@@ -480,6 +498,8 @@ async function runInner() {
     tempDir,
     dataDir,
     appDir,
+    expectedWebviewDir,
+    poisonWebviewDir,
     driver: null,
     checks: {},
     details: {},
@@ -514,14 +534,21 @@ async function runInner() {
     report.details.cdpPages = targetState.pages
     report.checks.cdpPageTarget = true
 
-    const windowProbe = runWindowProbe(appDir, dataDir, tempDir)
+    const windowProbe = runWindowProbe(
+      appDir,
+      dataDir,
+      tempDir,
+      expectedWebviewDir,
+      poisonWebviewDir,
+    )
     report.details.windowProbe = windowProbe
     report.checks.appProcessRunning = Number(windowProbe?.processCount ?? 0) > 0
     report.checks.noVisibleAppWindows = Number(windowProbe?.visibleAppWindowCount ?? -1) === 0
     report.checks.tauriWindowHidden = Number(windowProbe?.tauriWindowVisibleCount ?? -1) === 0
     report.checks.mainWindowHandleHidden = checkMainWindowHandles(windowProbe?.mainWindowHandles)
     report.checks.webviewUserDataIsolated =
-      Number(windowProbe?.leaseUserDataDirProcessCount ?? 0) > 0
+      Number(windowProbe?.leaseUserDataDirProcessCount ?? 0) > 0 &&
+      Number(windowProbe?.poisonUserDataDirProcessCount ?? -1) === 0
 
     const playwrightDriver = createPlaywrightDriver(session, cdpUrl)
     try {
@@ -559,6 +586,17 @@ async function runInner() {
 
     report.consoleErrorCount = driver.consoleErrorCount()
     report.checks.noConsoleErrors = report.consoleErrorCount === 0
+
+    const poisonWebviewDirExists = fs.existsSync(poisonWebviewDir)
+    report.details.webviewIsolation = {
+      expectedWebviewDir,
+      expectedWebviewDirExists: fs.existsSync(expectedWebviewDir),
+      poisonWebviewDir,
+      poisonWebviewDirExists,
+      leaseUserDataDirProcessCount: Number(windowProbe?.leaseUserDataDirProcessCount ?? 0),
+      poisonUserDataDirProcessCount: Number(windowProbe?.poisonUserDataDirProcessCount ?? 0),
+    }
+    report.checks.poisonWebviewEnvIgnored = !poisonWebviewDirExists
 
     try {
       const bytes = driver.screenshot(SCREENSHOT_NAME)

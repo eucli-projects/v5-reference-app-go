@@ -40,8 +40,10 @@ if (!fs.existsSync(sourceExe) || !fs.statSync(sourceExe).isFile()) {
 
 const runDir = path.join(tempDir, 'app')
 const targetExe = path.join(runDir, 'v5-reference-app-go.exe')
+const poisonWebviewDir = path.join(tempDir, 'poison-webview2-env')
 
 fs.rmSync(runDir, { recursive: true, force: true })
+fs.rmSync(poisonWebviewDir, { recursive: true, force: true })
 fs.mkdirSync(runDir, { recursive: true })
 fs.cpSync(sourceAppDir, runDir, { recursive: true })
 
@@ -55,6 +57,7 @@ fs.writeFileSync(
 log(`源应用目录：${sourceAppDir}`)
 log(`隔离应用目录：${runDir}`)
 log(`隔离数据目录：${dataDir}`)
+log(`毒化 WEBVIEW2_USER_DATA_FOLDER：${poisonWebviewDir}`)
 log(`CDP 端口：${cdpPort}`)
 
 let child = null
@@ -96,6 +99,7 @@ child = spawn(targetExe, ['--fw-launched', '--fw-action', 'hide'], {
   cwd: runDir,
   env: {
     ...process.env,
+    WEBVIEW2_USER_DATA_FOLDER: poisonWebviewDir,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort}`,
   },
   stdio: 'inherit',
