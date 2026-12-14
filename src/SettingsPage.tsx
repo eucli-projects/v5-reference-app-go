@@ -2,6 +2,7 @@ import * as React from 'react'
 import { SettingsTabs, type SettingsTabItem } from './components/SettingsTabs'
 import { TracklessSlider } from './components/TracklessSlider'
 import { useToast } from './feedback'
+import { ScrollArea } from './scrollbar'
 import type { BackendPhase, DataDirStatus, DirectClient, FwLaunchInfo, ReferenceSettings } from './types'
 
 type SettingsTab = 'overview' | 'data' | 'backend' | 'example' | 'components'
@@ -15,6 +16,10 @@ const SETTINGS_TABS: Array<SettingsTabItem<SettingsTab>> = [
 ]
 
 const DEMO_PROGRESS_TOTAL = 3
+const DEMO_SCROLL_ITEMS = Array.from({ length: 14 }, (_, index) => ({
+  id: index + 1,
+  label: `示例滚动条目 ${String(index + 1).padStart(2, '0')} — 隐形轨道不占宽，纯色滑块默认跟随主题色`,
+}))
 
 type SettingsPageProps = {
   launchInfo: FwLaunchInfo
@@ -239,6 +244,54 @@ export function SettingsPage(props: SettingsPageProps) {
                     ? `推进进度（${progressDemoStep + 1}/${DEMO_PROGRESS_TOTAL}）`
                     : '完成进度'}
               </button>
+            </div>
+          </article>
+
+          <article className="reference-panel">
+            <h2>全局隐形轨道滚动条</h2>
+            <p className="reference-muted">
+              全站默认隐藏原生轨道并释放 0px 占位，任意普通 <code>overflow: auto</code> 容器均自动附着跟随主题色的纯色悬浮滑块（支持竖/横双轴与直接拖拽）；需要常驻指示时也可按需使用 <code>ScrollArea</code>。
+            </p>
+            <div className="reference-scroll-demo-grid">
+              <div className="reference-scroll-demo-column">
+                <div className="reference-scroll-demo-caption">全局自动生效（普通 overflow: auto）</div>
+                <div
+                  className="reference-scroll-demo-box"
+                  data-demo-scroll="auto"
+                  tabIndex={0}
+                  aria-label="全局自动滚动条演示区"
+                >
+                  <div className="reference-scroll-demo-content">
+                    <div className="reference-scroll-demo-wide">
+                      横向溢出示例：无需包裹任何组件，悬停或横向滚动时底部自动浮现主题色纯色滑块，不占容器高度。
+                    </div>
+                    {DEMO_SCROLL_ITEMS.map(item => (
+                      <div key={item.id} className="reference-scroll-demo-row">
+                        {item.label}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="reference-scroll-demo-column">
+                <div className="reference-scroll-demo-caption">显式组件（ScrollArea · alwaysVisible）</div>
+                <ScrollArea
+                  className="reference-scroll-demo-managed"
+                  viewportClassName="reference-scroll-demo-managed-viewport"
+                  ariaLabel="常驻滑块滚动区演示"
+                  alwaysVisible
+                  data-demo-scroll="managed"
+                >
+                  <div className="reference-scroll-demo-content">
+                    {DEMO_SCROLL_ITEMS.map(item => (
+                      <div key={item.id} className="reference-scroll-demo-row">
+                        {item.label}
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
             </div>
           </article>
         </div>

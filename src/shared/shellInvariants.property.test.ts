@@ -11,6 +11,12 @@ import {
   priority,
   type NoticeKind,
 } from '../feedback/center'
+import {
+  SCROLL_EDGE_INSET,
+  computeThumbDragScroll,
+  measureScrollMetrics,
+  thumbTravelSize,
+} from '../scrollbar/metrics'
 
 const DEFAULT_SEED = 20261211
 const DEFAULT_RUNS = 120
@@ -200,6 +206,85 @@ describe('壳级纯函数属性不变量', () => {
         unsubscribe()
         expect(notifyCount).toBeGreaterThanOrEqual(0)
       }),
+      PROPERTY_OPTIONS,
+    )
+  })
+
+  it('measureScrollMetrics 滑块始终严格落在合法轨道边界内且随滚动单调推进', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 60, max: 1200 }),
+        fc.integer({ min: 60, max: 1200 }),
+        fc.integer({ min: 0, max: 4000 }),
+        fc.integer({ min: 0, max: 4000 }),
+        fc.double({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true }),
+        fc.double({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true }),
+        (clientWidth, clientHeight, extraX, extraY, ratioA, ratioB) => {
+          const scrollWidth = clientWidth + extraX
+          const scrollHeight = clientHeight + extraY
+          const lowRatio = Math.min(ratioA, ratioB)
+          const highRatio = Math.max(ratioA, ratioB)
+          const first = measureScrollMetrics({
+            clientWidth,
+            clientHeight,
+            scrollWidth,
+            scrollHeight,
+            scrollLeft: extraX * lowRatio,
+            scrollTop: extraY * lowRatio,
+          })
+          const second = measureScrollMetrics({
+            clientWidth,
+            clientHeight,
+            scrollWidth,
+            scrollHeight,
+            scrollLeft: extraX * highRatio,
+            scrollTop: extraY * highRatio,
+          })
+
+          if (first.canY) {
+            expect(first.yTop).toBeGreaterThanOrEqual(SCROLL_EDGE_INSET)
+            expect(first.yTop + first.yHeight).toBeLessThanOrEqual(
+              clientHeight - SCROLL_EDGE_INSET - first.cornerReserve + 0.001,
+            )
+            expect(second.yTop).toBeGreaterThanOrEqual(first.yTop - 0.001)
+          }
+          if (first.canX) {
+            expect(first.xLeft).toBeGreaterThanOrEqual(SCROLL_EDGE_INSET)
+            expect(first.xLeft + first.xWidth).toBeLessThanOrEqual(
+              clientWidth - SCROLL_EDGE_INSET - first.cornerReserve + 0.001,
+            )
+            expect(second.xLeft).toBeGreaterThanOrEqual(first.xLeft - 0.001)
+          }
+        },
+      ),
+      PROPERTY_OPTIONS,
+    )
+  })
+
+  it('computeThumbDragScroll 对任意指针位移保持边界夹紧与单调不减', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 80, max: 1000 }),
+        fc.integer({ min: 32, max: 400 }),
+        fc.integer({ min: 1, max: 5000 }),
+        fc.double({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true }),
+        fc.double({ min: -1200, max: 1200, noNaN: true, noDefaultInfinity: true }),
+        fc.double({ min: -1200, max: 1200, noNaN: true, noDefaultInfinity: true }),
+        (trackSize, rawThumb, maxScroll, startRatio, delta1, delta2) => {
+          const thumbSize = Math.min(rawThumb, Math.max(16, trackSize - 20))
+          const maxThumbTravel = thumbTravelSize({ trackSize, thumbSize })
+          const startScroll = maxScroll * startRatio
+          const low = Math.min(delta1, delta2)
+          const high = Math.max(delta1, delta2)
+          const nextLow = computeThumbDragScroll({ startScroll, pointerDelta: low, maxScroll, maxThumbTravel })
+          const nextHigh = computeThumbDragScroll({ startScroll, pointerDelta: high, maxScroll, maxThumbTravel })
+
+          expect(nextLow).toBeGreaterThanOrEqual(0)
+          expect(nextLow).toBeLessThanOrEqual(maxScroll)
+          expect(nextHigh).toBeGreaterThanOrEqual(nextLow)
+          expect(nextHigh).toBeLessThanOrEqual(maxScroll)
+        },
+      ),
       PROPERTY_OPTIONS,
     )
   })

@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createDirectClient, isTauriRuntime, readDevEndpoint } from './directClient'
 import { AppFeedback, ToastProvider, useToast } from './feedback'
 import { ReferenceTopbar } from './ReferenceTopbar'
+import { installOverlayScrollbar, OverlayScrollbarViewport } from './scrollbar'
 import { SettingsPage } from './SettingsPage'
 import type {
   BackendPhase,
@@ -229,6 +230,8 @@ function AppShell() {
         onPickDataDir={() => void pickDataDir()}
         onDismissConnectionError={() => setConnectionError(null)}
       />
+
+      <OverlayScrollbarViewport />
     </main>
   )
 }
@@ -244,5 +247,6 @@ function App() {
 const host = document.getElementById('app')
 if (host) {
   installExternalLinkGuard()
+  installOverlayScrollbar()
   createRoot(host).render(<App />)
 }
