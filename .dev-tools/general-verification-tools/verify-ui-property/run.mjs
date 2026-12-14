@@ -226,7 +226,7 @@ const READY_EXPRESSION = `() => { const main = document.querySelector('main[data
 const ENSURE_LISTENERS_EXPRESSION = `() => { if (!Array.isArray(window.__fwPropertyErrors)) { window.__fwPropertyErrors = []; window.addEventListener('error', event => { window.__fwPropertyErrors.push({ type: 'error', message: String(event.message || event.error || '') }) }); window.addEventListener('unhandledrejection', event => { window.__fwPropertyErrors.push({ type: 'unhandledrejection', message: String(event.reason || '') }) }) } return true }`
 const UNCAUGHT_ERRORS_EXPRESSION = `() => Array.isArray(window.__fwPropertyErrors) ? window.__fwPropertyErrors : []`
 const VIEWPORT_EXPRESSION = `() => ({ width: window.innerWidth, height: window.innerHeight })`
-const PAGE_STATE_EXPRESSION = `() => { const main = document.querySelector('main[data-backend-phase]'); const topbar = document.querySelector('[data-area=topbar]'); const content = document.querySelector('[data-area=content]'); const root = document.documentElement; const toastViewport = document.querySelector('[data-area=toast-viewport]'); return { phase: main ? main.getAttribute('data-backend-phase') : null, topbarHeight: topbar ? topbar.getBoundingClientRect().height : 0, contentHeight: content ? content.getBoundingClientRect().height : 0, overflowX: Math.max(0, root.scrollWidth - root.clientWidth), viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, visibleButtons: Array.from(document.querySelectorAll('button')).filter(item => item.offsetParent !== null).length, inSettings: !!document.querySelector('[role=tablist]'), inlineErrorCount: document.querySelectorAll('.reference-error-card, .reference-error-text').length, toastPosition: toastViewport ? getComputedStyle(toastViewport).position : null }; }`
+const PAGE_STATE_EXPRESSION = `() => { const main = document.querySelector('main[data-backend-phase]'); const topbar = document.querySelector('[data-area=topbar]'); const content = document.querySelector('[data-area=content]'); const root = document.documentElement; const toastViewport = document.querySelector('[data-area=toast-viewport]'); const settingsPage = document.querySelector('.reference-settings-page'); const scrollViewport = document.querySelector('[data-overlay-scrollbar-viewport="true"]'); return { phase: main ? main.getAttribute('data-backend-phase') : null, topbarHeight: topbar ? topbar.getBoundingClientRect().height : 0, contentHeight: content ? content.getBoundingClientRect().height : 0, overflowX: Math.max(0, root.scrollWidth - root.clientWidth), viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, visibleButtons: Array.from(document.querySelectorAll('button')).filter(item => item.offsetParent !== null).length, inSettings: !!document.querySelector('[role=tablist]'), inlineErrorCount: document.querySelectorAll('.reference-error-card, .reference-error-text').length, toastPosition: toastViewport ? getComputedStyle(toastViewport).position : null, settingsScrollbarGutter: settingsPage ? getComputedStyle(settingsPage).scrollbarGutter : null, overlayScrollbarPosition: scrollViewport ? getComputedStyle(scrollViewport).position : null }; }`
 
 async function waitForReady(session) {
   return waitFor('主界面与侧车就绪', async () => {
@@ -258,6 +258,7 @@ const ACTION_WEIGHTS = [
   { name: 'save_example_message', weight: 3 },
   { name: 'adjust_trackless_slider', weight: 3 },
   { name: 'trigger_toast_demo', weight: 2 },
+  { name: 'scroll_overlay_demo', weight: 2 },
   { name: 'resize_viewport', weight: 2 },
   { name: 'reload_and_verify', weight: 1 },
 ]
@@ -326,6 +327,25 @@ async function actionTriggerToastDemo({ session, rng }) {
   return { label, kind: toastState.state.kind, dismissed }
 }
 
+async function actionScrollOverlayDemo({ session, rng }) {
+  ensureSettingsOpen(session)
+  runPlaywrightJson(session, ['click', "button[role='tab']:has-text('自绘组件')"])
+  const targetTop = Math.floor(rng() * 240) + 20
+  const targetLeft = Math.floor(rng() * 140) + 10
+  evalInPage(
+    session,
+    `() => { const box = document.querySelector('[data-demo-scroll="auto"]'); if (!box) return false; box.scrollTop = ${targetTop}; box.scrollLeft = ${targetLeft}; return true; }`,
+  )
+  const overlay = await waitFor('全局悬浮滚动条响应滚动', async () => {
+    const state = evalInPage(
+      session,
+      `() => { const box = document.querySelector('[data-demo-scroll="auto"]'); const vp = document.querySelector('[data-overlay-scrollbar-viewport="true"]'); const cs = box ? getComputedStyle(box) : null; const bx = cs ? (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0) : 0; const by = cs ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) : 0; return { position: vp ? getComputedStyle(vp).position : null, hasY: !!vp?.querySelector('[data-scrollbar-thumb="y"]'), hasX: !!vp?.querySelector('[data-scrollbar-thumb="x"]'), trackX: box ? Math.round(box.offsetWidth - box.clientWidth - bx) : -1, trackY: box ? Math.round(box.offsetHeight - box.clientHeight - by) : -1 }; }`,
+    )
+    return { ok: state?.position === 'fixed' && state?.hasY === true && state?.trackX === 0 && state?.trackY === 0, state }
+  })
+  return { targetTop, targetLeft, overlay: overlay.state }
+}
+
 async function actionResizeViewport({ session, rng }) {
   const [width, height] = VIEWPORTS[Math.floor(rng() * VIEWPORTS.length)]
   runPlaywrightJson(session, ['resize', String(width), String(height)])
@@ -362,6 +382,7 @@ const ACTION_HANDLERS = {
   save_example_message: actionSaveExampleMessage,
   adjust_trackless_slider: actionAdjustTracklessSlider,
   trigger_toast_demo: actionTriggerToastDemo,
+  scroll_overlay_demo: actionScrollOverlayDemo,
   resize_viewport: actionResizeViewport,
   reload_and_verify: actionReloadAndVerify,
 }
@@ -391,6 +412,9 @@ function collectInvariants(session) {
     interactiveControls: pageState.visibleButtons > 0,
     noInlineErrorBlocks: pageState.inlineErrorCount === 0,
     toastFloatingFixed: pageState.toastPosition === null || pageState.toastPosition === 'fixed',
+    noScrollbarGutter: pageState.settingsScrollbarGutter !== 'stable',
+    overlayScrollbarFixed:
+      pageState.overlayScrollbarPosition === null || pageState.overlayScrollbarPosition === 'fixed',
   }
   const failed = Object.entries(checks)
     .filter(([, passed]) => passed !== true)

@@ -179,6 +179,8 @@ const MESSAGE_INPUT_STATE_EXPRESSION = `() => { const input = document.querySele
 
 const LAYOUT_AND_TOAST_EXPRESSION = `() => { const panel = document.querySelector('.reference-settings-panel:not([hidden]) .reference-panel'); const saveBtn = Array.from(document.querySelectorAll('button')).find(btn => (btn.textContent || '').trim() === '保存设置'); const viewport = document.querySelector('[data-area=toast-viewport]'); const toast = document.querySelector('[data-toast]'); const inlineErrors = document.querySelectorAll('.reference-error-card, .reference-error-text').length; return { panelY: panel ? panel.getBoundingClientRect().y : null, panelHeight: panel ? panel.getBoundingClientRect().height : null, saveBtnY: saveBtn ? saveBtn.getBoundingClientRect().y : null, inlineErrorCount: inlineErrors, toast: toast ? { name: toast.getAttribute('data-toast'), key: toast.getAttribute('data-toast-key'), kind: toast.getAttribute('data-kind'), instance: toast.getAttribute('data-toast-instance'), text: (toast.textContent || '').trim(), viewportPosition: viewport ? getComputedStyle(viewport).position : null } : null }; }`
 
+const SCROLLBAR_STATE_EXPRESSION = `() => { const page = document.querySelector('.reference-settings-page'); const autoBox = document.querySelector('[data-demo-scroll="auto"]'); const managedBox = document.querySelector('[data-demo-scroll="managed"]'); const managedRoot = managedBox ? managedBox.closest('[data-scroll-area="true"]') : null; const overlayVp = document.querySelector('[data-overlay-scrollbar-viewport="true"]'); const measureTrack = (el) => { if (!el) return null; const cs = getComputedStyle(el); const bx = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0); const by = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0); return { trackX: Math.round(el.offsetWidth - el.clientWidth - bx), trackY: Math.round(el.offsetHeight - el.clientHeight - by), scrollTop: el.scrollTop, scrollLeft: el.scrollLeft, canY: el.scrollHeight > el.clientHeight + 1, canX: el.scrollWidth > el.clientWidth + 1 }; }; const thumbInfo = (root, axis) => { const el = root ? root.querySelector('[data-scrollbar-thumb="' + axis + '"]') : null; if (!el) return null; const r = el.getBoundingClientRect(); return { width: Math.round(r.width), height: Math.round(r.height), top: Math.round(r.top), left: Math.round(r.left), backgroundColor: getComputedStyle(el).backgroundColor }; }; return { pageGutter: page ? getComputedStyle(page).scrollbarGutter : null, autoBox: measureTrack(autoBox), managedBox: measureTrack(managedBox), overlayViewportPosition: overlayVp ? getComputedStyle(overlayVp).position : null, overlayThumbY: thumbInfo(overlayVp, 'y'), overlayThumbX: thumbInfo(overlayVp, 'x'), managedThumbY: thumbInfo(managedRoot, 'y') }; }`
+
 function writeJson(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
 }
@@ -375,6 +377,50 @@ async function runInner() {
       { timeoutMs: 12_000, intervalMs: 200 },
     )
     report.checks.toastProgressAutoDismiss = true
+
+    const scrollBefore = evalInPage(session, SCROLLBAR_STATE_EXPRESSION)
+    evalInPage(
+      session,
+      `() => { const box = document.querySelector('[data-demo-scroll="auto"]'); if (!box) return false; box.scrollTop = 180; box.scrollLeft = 140; return true; }`,
+    )
+    const scrollAutoState = await waitFor(
+      '全局自动悬浮滚动条双轴出现',
+      async () => {
+        const state = evalInPage(session, SCROLLBAR_STATE_EXPRESSION)
+        const ok =
+          state?.overlayViewportPosition === 'fixed' &&
+          (state?.overlayThumbY?.height ?? 0) >= 24 &&
+          (state?.overlayThumbX?.width ?? 0) >= 24 &&
+          state?.overlayThumbY?.backgroundColor === 'rgb(25, 118, 210)'
+        return { ok, state }
+      },
+      { timeoutMs: 10_000, intervalMs: 100 },
+    )
+    const scrollAfter = scrollAutoState.state
+    await waitFor(
+      '全局自动悬浮滚动条静止后自动淡出',
+      async () => {
+        const state = evalInPage(session, SCROLLBAR_STATE_EXPRESSION)
+        return { ok: state?.overlayViewportPosition === null, state }
+      },
+      { timeoutMs: 10_000, intervalMs: 150 },
+    )
+    report.details.overlayScrollbar = { scrollBefore, scrollAfter }
+    report.checks.scrollbarZeroTrackOccupancy =
+      scrollBefore.pageGutter !== 'stable' &&
+      scrollBefore.autoBox?.trackX === 0 &&
+      scrollBefore.autoBox?.trackY === 0 &&
+      scrollBefore.managedBox?.trackX === 0 &&
+      scrollBefore.managedBox?.trackY === 0
+    report.checks.scrollbarAutoOverlayDualAxis =
+      scrollAfter.overlayViewportPosition === 'fixed' &&
+      (scrollAfter.overlayThumbY?.height ?? 0) >= 24 &&
+      (scrollAfter.overlayThumbX?.width ?? 0) >= 24 &&
+      scrollAfter.overlayThumbY?.backgroundColor === 'rgb(25, 118, 210)'
+    report.checks.scrollbarAutoFade = true
+    report.checks.scrollbarManagedAlwaysVisible =
+      (scrollBefore.managedThumbY?.height ?? 0) >= 24 &&
+      scrollBefore.managedThumbY?.backgroundColor === 'rgb(25, 118, 210)'
 
     report.details.uncaughtErrorsBeforeReload = evalInPage(session, UNCAUGHT_ERRORS_EXPRESSION)
     report.consoleErrorCountBeforeReload = countConsoleErrors(session)

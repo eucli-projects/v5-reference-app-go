@@ -6,6 +6,7 @@
   --reference-surface: #ffffff;
   --reference-surface-muted: #f5f5f5;
   --reference-accent: #1976d2;
+  --reference-scrollbar-thumb: var(--reference-accent);
   --reference-danger: #d32f2f;
   --reference-danger-soft: #fef2f2;
   --reference-success: #2e7d32;
@@ -28,10 +29,34 @@ body {
   font-family: var(--reference-font-sans);
 }
 
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+[data-scrollbar="native"] {
+  scrollbar-width: auto;
+}
+
+[data-scrollbar="native"]::-webkit-scrollbar {
+  width: auto;
+  height: auto;
+  display: block;
+}
+
 .reference-app,
 .reference-app *,
 .reference-toast-viewport,
-.reference-toast-viewport * {
+.reference-toast-viewport *,
+.reference-scrollbar-viewport,
+.reference-scrollbar-viewport * {
   box-sizing: border-box;
 }
 
@@ -144,8 +169,8 @@ body {
   min-width: 0;
   min-height: 0;
   padding: calc(var(--reference-topbar-height) + 16px) 16px 16px;
+  scroll-padding-top: var(--reference-topbar-height);
   overflow: auto;
-  scrollbar-gutter: stable;
   background: #fafafa;
 }
 
@@ -162,7 +187,6 @@ body {
   gap: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
 }
 
 .reference-settings-tab {
@@ -626,6 +650,169 @@ body {
 .reference-toast-action:focus-visible,
 .reference-toast-close:focus-visible {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+@keyframes reference-scrollbar-fade-a {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes reference-scrollbar-fade-b {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.reference-scrollbar-viewport {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.reference-scrollbar-pinned,
+.reference-scrollbar-dragging {
+  opacity: 1;
+}
+
+.reference-scrollbar-fade-a {
+  animation: reference-scrollbar-fade-a 1400ms ease forwards;
+}
+
+.reference-scrollbar-fade-b {
+  animation: reference-scrollbar-fade-b 1400ms ease forwards;
+}
+
+.reference-scrollbar-thumb {
+  position: absolute;
+  border: 0;
+  border-radius: 999px;
+  background: var(--reference-scrollbar-thumb);
+  opacity: 0.58;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 140ms ease;
+}
+
+.reference-scrollbar-thumb::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.reference-scrollbar-thumb:hover {
+  opacity: 0.84;
+}
+
+.reference-scrollbar-thumb.is-dragging,
+.reference-scrollbar-thumb:active {
+  opacity: 1;
+  cursor: grabbing;
+}
+
+.reference-scroll-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.reference-scroll-area-viewport {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.reference-scroll-area-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.reference-scroll-area-hidden {
+  opacity: 0;
+}
+
+.reference-scroll-area-hidden .reference-scrollbar-thumb {
+  pointer-events: none;
+}
+
+.reference-scroll-demo-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.reference-scroll-demo-column {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.reference-scroll-demo-caption {
+  color: var(--reference-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.reference-scroll-demo-box,
+.reference-scroll-demo-managed {
+  height: 156px;
+  border: 1px solid var(--reference-border);
+  border-radius: 10px;
+  background: #fafafa;
+}
+
+.reference-scroll-demo-box {
+  overflow: auto;
+}
+
+.reference-scroll-demo-box:focus-visible {
+  outline: none;
+  border-color: rgba(25, 118, 210, 0.45);
+}
+
+.reference-scroll-demo-content {
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.reference-scroll-demo-wide {
+  min-width: 820px;
+  width: max-content;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(25, 118, 210, 0.08);
+  color: var(--reference-accent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.reference-scroll-demo-row {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 12px;
+  color: var(--reference-text);
 }
 
 @media (prefers-reduced-motion: reduce) {
