@@ -1,3 +1,5 @@
+export type BackendPhase = 'starting' | 'ready' | 'failed'
+
 export type FwLaunchInfo = {
   launched: boolean
   standalone: boolean

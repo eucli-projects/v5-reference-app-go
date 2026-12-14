@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { SettingsTabs, type SettingsTabItem } from './components/SettingsTabs'
 import { TracklessSlider } from './components/TracklessSlider'
-import type { DataDirStatus, DirectClient, FwLaunchInfo, ReferenceSettings } from './types'
+import { useToast } from './feedback'
+import type { BackendPhase, DataDirStatus, DirectClient, FwLaunchInfo, ReferenceSettings } from './types'
 
 type SettingsTab = 'overview' | 'data' | 'backend' | 'example' | 'components'
 
@@ -13,6 +14,8 @@ const SETTINGS_TABS: Array<SettingsTabItem<SettingsTab>> = [
   { id: 'components', label: '自绘组件' },
 ]
 
+const DEMO_PROGRESS_TOTAL = 3
+
 type SettingsPageProps = {
   launchInfo: FwLaunchInfo
   initialCommand: string | null
@@ -22,9 +25,8 @@ type SettingsPageProps = {
   message: string
   health: Record<string, unknown> | null
   client: DirectClient | null
-  phase: 'starting' | 'ready' | 'failed'
+  phase: BackendPhase
   busy: boolean
-  error: string | null
   onMessageChange: (message: string) => void
   onSaveSettings: () => Promise<void> | void
   onPickDataDir: () => Promise<void> | void
@@ -52,14 +54,42 @@ export function SettingsPage(props: SettingsPageProps) {
     client,
     phase,
     busy,
-    error,
     onMessageChange,
     onSaveSettings,
     onPickDataDir,
     onRestartBackend,
   } = props
+  const toast = useToast()
   const [activeTab, setActiveTab] = React.useState<SettingsTab>('overview')
   const [sliderDemoValue, setSliderDemoValue] = React.useState(64)
+  const [progressDemoStep, setProgressDemoStep] = React.useState(0)
+
+  const handleAdvanceProgressDemo = React.useCallback(() => {
+    const nextStep = progressDemoStep + 1
+    if (nextStep < DEMO_PROGRESS_TOTAL) {
+      setProgressDemoStep(nextStep)
+      toast.put('demo-progress', {
+        kind: 'progress',
+        message: '示例任务处理中',
+        progress: { completed: nextStep, total: DEMO_PROGRESS_TOTAL },
+        actions: [
+          {
+            label: '取消',
+            run: () => {
+              setProgressDemoStep(0)
+              toast.clear('demo-progress')
+            },
+          },
+        ],
+      })
+      return
+    }
+    setProgressDemoStep(0)
+    toast.put('demo-progress', {
+      kind: 'success',
+      message: '示例任务已完成',
+    })
+  }, [progressDemoStep, toast])
 
   const renderPanel = (tab: SettingsTab, content: React.ReactNode) => (
     <div
@@ -98,9 +128,17 @@ export function SettingsPage(props: SettingsPageProps) {
             <dl>
               <FieldValue label="当前目录" value={status?.dataDir || '读取中'} />
               <FieldValue label="默认目录" value={status?.defaultDataDir || '读取中'} />
-              <FieldValue label="可写状态" value={status?.writable ? '可写' : '不可写或未知'} />
+              <FieldValue
+                label="可写状态"
+                value={
+                  status?.writable
+                    ? '可写'
+                    : status?.error
+                      ? `不可写（${status.error}）`
+                      : '不可写或未知'
+                }
+              />
             </dl>
-            {status?.error ? <p className="reference-error-text">{status.error}</p> : null}
             <div className="reference-actions">
               <button type="button" onClick={onPickDataDir} disabled={busy}>选择数据目录</button>
             </div>
@@ -152,10 +190,59 @@ export function SettingsPage(props: SettingsPageProps) {
               formatValue={value => `${value}%`}
             />
           </article>
+
+          <article className="reference-panel">
+            <h2>悬浮反馈（Toast）</h2>
+            <p className="reference-muted">
+              统一使用中下方悬浮 Toast 承接临时提示、操作错误与后台进度，不插入内联提示块、不引起页面布局跳变、不抢夺当前焦点。
+            </p>
+            <div className="reference-actions">
+              <button
+                type="button"
+                onClick={() => toast.put('demo', { kind: 'success', message: '操作已完成，稍后自动消失' })}
+              >
+                成功提示
+              </button>
+              <button
+                type="button"
+                onClick={() => toast.put('demo', { kind: 'info', message: '悬浮提示不占布局且不抢焦点' })}
+              >
+                信息提示
+              </button>
+              <button
+                type="button"
+                onClick={() => toast.put('demo', { kind: 'warning', message: '检测到可恢复异常，悬停可暂停倒计时' })}
+              >
+                警告提示
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  toast.put('demo', {
+                    kind: 'error',
+                    message: '示例请求失败，可悬停阅读、手动关闭或重试',
+                    actions: [
+                      {
+                        label: '重试',
+                        run: () => toast.put('demo', { kind: 'success', message: '重试已成功' }),
+                      },
+                    ],
+                  })
+                }
+              >
+                错误提示
+              </button>
+              <button type="button" onClick={handleAdvanceProgressDemo}>
+                {progressDemoStep === 0
+                  ? '开始进度（1/3）'
+                  : progressDemoStep < DEMO_PROGRESS_TOTAL - 1
+                    ? `推进进度（${progressDemoStep + 1}/${DEMO_PROGRESS_TOTAL}）`
+                    : '完成进度'}
+              </button>
+            </div>
+          </article>
         </div>
       ))}
-
-      {error ? <div className="reference-error-card" role="alert">{error}</div> : null}
     </section>
   )
 }

@@ -19,5 +19,6 @@
 
 - **双模与单实例壳**：FW 宿主控制服务（动态端口 + 随机 token）、按 `desktop_identifier` 隔离的单实例锁、standalone 托盘与统一 shutdown 顺序。
 - **配置与目录隔离**：`launch/launch.local.json` 控制多实例与数据目录，`dev/dev.local.json` 控制编译与打包输出路径，正式包永不含本地配置。
+- **统一悬浮反馈与零跳变 UI 规范**：全局统一经 `src/feedback/`（`ToastProvider` / `useToast()` / `AppFeedback`）在中下方悬浮渲染操作成功、临时提示、错误告警、后台连接故障与进度更新；依托 `useSyncExternalStore` 与纯 CSS 关键帧 `onAnimationEnd` 自动消失（悬停暂停、不抢焦点、零 `useEffect`、零原生定时器），禁止在页面或表单插入内联错误/提示占位块，滚动容器默认启用 `scrollbar-gutter: stable`，并由 `verify-ui-light` 与 `verify-ui-property` 硬断言反馈期间 0px 布局跳变。
 - **治理门禁与测试基底**：`eslint.config.mjs`（禁业务 `useEffect`/原生定时器、Tauri 导入隔离）+ 源码棘轮单测、`golangci-lint`、`clippy.toml`、`.gitleaks.toml`、`eucli-testdata` 与 `general-verification-tools` 六类验证原子；新增业务后只需在既有基底上叠加业务测试与造数主题。
 - **发布边界**：应用侧只维护 `fw-app.json`、`fw-app.build.json` 与 `build:app:package` 成品产出，不持有发布脚本与远端凭据。

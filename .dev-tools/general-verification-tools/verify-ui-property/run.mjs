@@ -226,7 +226,7 @@ const READY_EXPRESSION = `() => { const main = document.querySelector('main[data
 const ENSURE_LISTENERS_EXPRESSION = `() => { if (!Array.isArray(window.__fwPropertyErrors)) { window.__fwPropertyErrors = []; window.addEventListener('error', event => { window.__fwPropertyErrors.push({ type: 'error', message: String(event.message || event.error || '') }) }); window.addEventListener('unhandledrejection', event => { window.__fwPropertyErrors.push({ type: 'unhandledrejection', message: String(event.reason || '') }) }) } return true }`
 const UNCAUGHT_ERRORS_EXPRESSION = `() => Array.isArray(window.__fwPropertyErrors) ? window.__fwPropertyErrors : []`
 const VIEWPORT_EXPRESSION = `() => ({ width: window.innerWidth, height: window.innerHeight })`
-const PAGE_STATE_EXPRESSION = `() => { const main = document.querySelector('main[data-backend-phase]'); const topbar = document.querySelector('[data-area=topbar]'); const content = document.querySelector('[data-area=content]'); const root = document.documentElement; return { phase: main ? main.getAttribute('data-backend-phase') : null, topbarHeight: topbar ? topbar.getBoundingClientRect().height : 0, contentHeight: content ? content.getBoundingClientRect().height : 0, overflowX: Math.max(0, root.scrollWidth - root.clientWidth), viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, visibleButtons: Array.from(document.querySelectorAll('button')).filter(item => item.offsetParent !== null).length, inSettings: !!document.querySelector('[role=tablist]') }; }`
+const PAGE_STATE_EXPRESSION = `() => { const main = document.querySelector('main[data-backend-phase]'); const topbar = document.querySelector('[data-area=topbar]'); const content = document.querySelector('[data-area=content]'); const root = document.documentElement; const toastViewport = document.querySelector('[data-area=toast-viewport]'); return { phase: main ? main.getAttribute('data-backend-phase') : null, topbarHeight: topbar ? topbar.getBoundingClientRect().height : 0, contentHeight: content ? content.getBoundingClientRect().height : 0, overflowX: Math.max(0, root.scrollWidth - root.clientWidth), viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, visibleButtons: Array.from(document.querySelectorAll('button')).filter(item => item.offsetParent !== null).length, inSettings: !!document.querySelector('[role=tablist]'), inlineErrorCount: document.querySelectorAll('.reference-error-card, .reference-error-text').length, toastPosition: toastViewport ? getComputedStyle(toastViewport).position : null }; }`
 
 async function waitForReady(session) {
   return waitFor('主界面与侧车就绪', async () => {
@@ -250,12 +250,14 @@ const VIEWPORTS = [
   [760, 680],
 ]
 const SLIDER_KEYS = ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End']
+const TOAST_DEMO_BUTTONS = ['成功提示', '信息提示', '警告提示', '错误提示']
 
 const ACTION_WEIGHTS = [
   { name: 'toggle_settings_page', weight: 2 },
   { name: 'switch_settings_tab', weight: 4 },
   { name: 'save_example_message', weight: 3 },
   { name: 'adjust_trackless_slider', weight: 3 },
+  { name: 'trigger_toast_demo', weight: 2 },
   { name: 'resize_viewport', weight: 2 },
   { name: 'reload_and_verify', weight: 1 },
 ]
@@ -304,6 +306,26 @@ async function actionAdjustTracklessSlider({ session, rng }) {
   return { key, value }
 }
 
+async function actionTriggerToastDemo({ session, rng }) {
+  ensureSettingsOpen(session)
+  runPlaywrightJson(session, ['click', "button[role='tab']:has-text('自绘组件')"])
+  const label = TOAST_DEMO_BUTTONS[Math.floor(rng() * TOAST_DEMO_BUTTONS.length)]
+  runPlaywrightJson(session, ['click', `button:has-text('${label}')`])
+  const toastState = await waitFor(`悬浮提示（${label}）出现`, async () => {
+    const state = evalInPage(
+      session,
+      `() => { const toast = document.querySelector('[data-toast]'); const vp = document.querySelector('[data-area=toast-viewport]'); const close = document.querySelector("button[aria-label='关闭提示']"); return { visible: !!toast, kind: toast ? toast.getAttribute('data-kind') : null, position: vp ? getComputedStyle(vp).position : null, closable: !!close }; }`,
+    )
+    return { ok: state?.visible === true && state?.position === 'fixed', state }
+  })
+  let dismissed = false
+  if (toastState.state.closable && rng() < 0.6) {
+    runPlaywrightJson(session, ['click', "button[aria-label='关闭提示']"])
+    dismissed = true
+  }
+  return { label, kind: toastState.state.kind, dismissed }
+}
+
 async function actionResizeViewport({ session, rng }) {
   const [width, height] = VIEWPORTS[Math.floor(rng() * VIEWPORTS.length)]
   runPlaywrightJson(session, ['resize', String(width), String(height)])
@@ -339,6 +361,7 @@ const ACTION_HANDLERS = {
   switch_settings_tab: actionSwitchSettingsTab,
   save_example_message: actionSaveExampleMessage,
   adjust_trackless_slider: actionAdjustTracklessSlider,
+  trigger_toast_demo: actionTriggerToastDemo,
   resize_viewport: actionResizeViewport,
   reload_and_verify: actionReloadAndVerify,
 }
@@ -366,6 +389,8 @@ function collectInvariants(session) {
     backendReady: pageState.phase === 'ready',
     noHorizontalOverflow: pageState.overflowX <= overflowTolerance,
     interactiveControls: pageState.visibleButtons > 0,
+    noInlineErrorBlocks: pageState.inlineErrorCount === 0,
+    toastFloatingFixed: pageState.toastPosition === null || pageState.toastPosition === 'fixed',
   }
   const failed = Object.entries(checks)
     .filter(([, passed]) => passed !== true)
