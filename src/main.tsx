@@ -4,9 +4,16 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createDirectClient, isTauriRuntime, readDevEndpoint } from './directClient'
+import { AppFeedback, ToastProvider, useToast } from './feedback'
 import { ReferenceTopbar } from './ReferenceTopbar'
 import { SettingsPage } from './SettingsPage'
-import type { DataDirStatus, DirectClient, FwLaunchInfo, ReferenceSettings } from './types'
+import type {
+  BackendPhase,
+  DataDirStatus,
+  DirectClient,
+  FwLaunchInfo,
+  ReferenceSettings,
+} from './types'
 import { DEFAULT_LAUNCH_INFO } from './types'
 import { installExternalLinkGuard } from './externalLinkGuard'
 import './styles.css'
@@ -19,7 +26,8 @@ function errorMessage(error: unknown, fallback: string): string {
   return String((error as { message?: string })?.message || error || fallback)
 }
 
-function App() {
+function AppShell() {
+  const toast = useToast()
   const [page, setPage] = React.useState<'home' | 'settings'>('home')
   const [launchInfo, setLaunchInfo] = React.useState<FwLaunchInfo>(DEFAULT_LAUNCH_INFO)
   const [initialCommand, setInitialCommand] = React.useState<string | null>(null)
@@ -29,9 +37,9 @@ function App() {
   const [message, setMessage] = React.useState('')
   const [health, setHealth] = React.useState<Record<string, unknown> | null>(null)
   const [client, setClient] = React.useState<DirectClient | null>(null)
-  const [phase, setPhase] = React.useState<'starting' | 'ready' | 'failed'>('starting')
+  const [phase, setPhase] = React.useState<BackendPhase>('starting')
   const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
+  const [connectionError, setConnectionError] = React.useState<string | null>(null)
   const readyRef = React.useRef(false)
 
   const markAppReady = React.useCallback(() => {
@@ -61,9 +69,12 @@ function App() {
     return next
   }, [])
 
-  const connect = React.useCallback(async (options?: { restartBackend?: boolean }) => {
+  const connect = React.useCallback(async (options?: {
+    restartBackend?: boolean
+    successMessage?: string
+  }) => {
     setBusy(true)
-    setError(null)
+    setConnectionError(null)
     setPhase('starting')
     client?.close()
     setClient(null)
@@ -80,14 +91,17 @@ function App() {
       setHealth(nextHealth)
       setPhase('ready')
       await refreshStatus()
+      if (options?.successMessage) {
+        toast.show(options.successMessage, 'success')
+      }
     } catch (e) {
       setPhase('failed')
-      setError(errorMessage(e, '启动 v5 reference Go 后台失败'))
+      setConnectionError(errorMessage(e, '启动 v5 reference Go 后台失败'))
       await refreshStatus()
     } finally {
       setBusy(false)
     }
-  }, [client, refreshStatus])
+  }, [client, refreshStatus, toast])
 
   React.useEffect(() => {
     markAppReady()
@@ -137,34 +151,39 @@ function App() {
   const saveSettings = React.useCallback(async () => {
     if (!client) return
     setBusy(true)
-    setError(null)
     try {
       const saved = await client.request<ReferenceSettings>('reference.settings.save', { message })
       setSettings(saved)
       setMessage(saved.message)
+      toast.show('示例设置已保存', 'success')
     } catch (e) {
-      setError(errorMessage(e, '保存设置失败'))
+      toast.show(errorMessage(e, '保存设置失败'), 'error')
     } finally {
       setBusy(false)
     }
-  }, [client, message])
+  }, [client, message, toast])
 
   const pickDataDir = React.useCallback(async () => {
     if (!isTauriRuntime()) return
     setBusy(true)
-    setError(null)
     try {
       const next = await invoke<DataDirStatus | null>('pick_data_dir')
-      if (next) setStatus(next)
-      await connect()
+      if (!next) return
+      setStatus(next)
+      await connect({ successMessage: '已切换数据目录并重新连接后台' })
     } catch (e) {
       setPhase('failed')
-      setError(errorMessage(e, '切换数据目录失败'))
+      setConnectionError(errorMessage(e, '切换数据目录失败'))
       await refreshStatus()
     } finally {
       setBusy(false)
     }
   }, [connect, refreshStatus])
+
+  const restartBackend = React.useCallback(
+    () => connect({ restartBackend: true, successMessage: '后台已重启并重新连接' }),
+    [connect],
+  )
 
   return (
     <main className="reference-app" data-backend-phase={phase}>
@@ -194,15 +213,31 @@ function App() {
             client={client}
             phase={phase}
             busy={busy}
-            error={error}
             onMessageChange={setMessage}
             onSaveSettings={saveSettings}
             onPickDataDir={pickDataDir}
-            onRestartBackend={() => connect({ restartBackend: true })}
+            onRestartBackend={restartBackend}
           />
         ) : null}
       </div>
+
+      <AppFeedback
+        phase={phase}
+        connectionError={connectionError}
+        canPickDataDir={isTauriRuntime()}
+        onRetry={() => void restartBackend()}
+        onPickDataDir={() => void pickDataDir()}
+        onDismissConnectionError={() => setConnectionError(null)}
+      />
     </main>
+  )
+}
+
+function App() {
+  return (
+    <ToastProvider>
+      <AppShell />
+    </ToastProvider>
   )
 }
 

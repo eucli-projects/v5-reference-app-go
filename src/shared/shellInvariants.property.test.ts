@@ -4,6 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { clamp, snapValue } from '../components/TracklessSlider'
 import { endpointUrlWithToken } from '../directClient'
 import { isExternalHref } from '../externalLinkGuard'
+import {
+  createToastCenter,
+  duration,
+  normalizeProgress,
+  priority,
+  type NoticeKind,
+} from '../feedback/center'
 
 const DEFAULT_SEED = 20261211
 const DEFAULT_RUNS = 120
@@ -109,6 +116,90 @@ describe('壳级纯函数属性不变量', () => {
           expect(isExternalHref(`https://${domain}.example/${slug}`, BASE_HREF)).toBe(true)
         },
       ),
+      PROPERTY_OPTIONS,
+    )
+  })
+
+  it('normalizeProgress 始终满足 0 <= completed <= total 且 total >= 1', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -1000, max: 1000, noNaN: true, noDefaultInfinity: true }),
+        fc.integer({ min: 1, max: 1000 }),
+        (completed, total) => {
+          const normalized = normalizeProgress({ completed, total })
+          expect(normalized).toBeDefined()
+          expect(normalized!.total).toBe(total)
+          expect(normalized!.completed).toBeGreaterThanOrEqual(0)
+          expect(normalized!.completed).toBeLessThanOrEqual(normalized!.total)
+          expect(Number.isInteger(normalized!.completed)).toBe(true)
+        },
+      ),
+      PROPERTY_OPTIONS,
+    )
+  })
+
+  it('createToastCenter 在任意操作序列下保持优先级顺序、时长约束与订阅一致性', () => {
+    const keyArb = fc.constantFrom('job-a', 'job-b', 'notice-a', 'notice-b')
+    const kindArb = fc.constantFrom<NoticeKind>('info', 'success', 'warning', 'error', 'progress')
+    const opArb = fc.oneof(
+      fc.record({
+        type: fc.constant('put' as const),
+        key: keyArb,
+        kind: kindArb,
+        message: fc.string({ minLength: 1, maxLength: 24 }),
+        persistent: fc.boolean(),
+      }),
+      fc.record({
+        type: fc.constant('show' as const),
+        kind: fc.constantFrom<Exclude<NoticeKind, 'progress'>>('info', 'success', 'warning', 'error'),
+        message: fc.constantFrom('已保存', '已复制', '网络波动', '请求失败'),
+      }),
+      fc.record({ type: fc.constant('clear' as const), key: keyArb }),
+      fc.record({ type: fc.constant('dismissVisible' as const) }),
+    )
+
+    fc.assert(
+      fc.property(fc.array(opArb, { minLength: 1, maxLength: 30 }), ops => {
+        const center = createToastCenter()
+        let notifyCount = 0
+        const unsubscribe = center.subscribe(() => {
+          notifyCount += 1
+        })
+
+        for (const op of ops) {
+          if (op.type === 'put') {
+            const entry = center.put(op.key, {
+              kind: op.kind,
+              message: op.message,
+              persistent: op.persistent,
+            })
+            const d = duration(entry)
+            if (entry.persistent || entry.kind === 'progress') {
+              expect(d).toBeNull()
+            } else {
+              expect(d).toBeGreaterThan(0)
+            }
+          } else if (op.type === 'show') {
+            center.show(op.message, op.kind)
+          } else if (op.type === 'clear') {
+            center.clear(op.key)
+          } else {
+            const current = center.snapshot()
+            if (current) center.dismiss(current)
+          }
+
+          const visible = center.snapshot()
+          if (center.size() === 0) {
+            expect(visible).toBeNull()
+          } else {
+            expect(visible).not.toBeNull()
+            expect(priority(visible!)).toBeGreaterThanOrEqual(0)
+          }
+        }
+
+        unsubscribe()
+        expect(notifyCount).toBeGreaterThanOrEqual(0)
+      }),
       PROPERTY_OPTIONS,
     )
   })

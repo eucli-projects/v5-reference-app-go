@@ -177,6 +177,8 @@ const UNCAUGHT_ERRORS_EXPRESSION = `() => Array.isArray(window.__fwVerifyErrors)
 
 const MESSAGE_INPUT_STATE_EXPRESSION = `() => { const input = document.querySelector('.reference-field input'); const saveBtn = Array.from(document.querySelectorAll('button')).find(btn => (btn.textContent || '').trim() === '保存设置'); return { visible: !!input, value: input ? input.value : null, saveDisabled: saveBtn ? saveBtn.disabled : null }; }`
 
+const LAYOUT_AND_TOAST_EXPRESSION = `() => { const panel = document.querySelector('.reference-settings-panel:not([hidden]) .reference-panel'); const saveBtn = Array.from(document.querySelectorAll('button')).find(btn => (btn.textContent || '').trim() === '保存设置'); const viewport = document.querySelector('[data-area=toast-viewport]'); const toast = document.querySelector('[data-toast]'); const inlineErrors = document.querySelectorAll('.reference-error-card, .reference-error-text').length; return { panelY: panel ? panel.getBoundingClientRect().y : null, panelHeight: panel ? panel.getBoundingClientRect().height : null, saveBtnY: saveBtn ? saveBtn.getBoundingClientRect().y : null, inlineErrorCount: inlineErrors, toast: toast ? { name: toast.getAttribute('data-toast'), key: toast.getAttribute('data-toast-key'), kind: toast.getAttribute('data-kind'), instance: toast.getAttribute('data-toast-instance'), text: (toast.textContent || '').trim(), viewportPosition: viewport ? getComputedStyle(viewport).position : null } : null }; }`
+
 function writeJson(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
 }
@@ -277,6 +279,7 @@ async function runInner() {
       const state = evalInPage(session, MESSAGE_INPUT_STATE_EXPRESSION)
       return { ok: state?.visible === true && state?.saveDisabled === false, state }
     })
+    const beforeSave = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
     runPlaywrightJson(session, ['fill', '.reference-field input', SMOKE_MESSAGE])
     runPlaywrightJson(session, ['click', "button:has-text('保存设置')"])
 
@@ -284,7 +287,95 @@ async function runInner() {
       const state = evalInPage(session, MESSAGE_INPUT_STATE_EXPRESSION)
       return { ok: state?.value === SMOKE_MESSAGE && state?.saveDisabled === false, state }
     })
+    const saveToastState = await waitFor('保存成功悬浮 Toast 出现', async () => {
+      const state = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
+      const ok =
+        state?.toast?.kind === 'success' &&
+        state?.toast?.viewportPosition === 'fixed' &&
+        String(state?.toast?.text ?? '').includes('示例设置已保存')
+      return { ok, state }
+    })
+    const afterSave = saveToastState.state
+    const panelYShift = Math.abs((afterSave.panelY ?? 0) - (beforeSave.panelY ?? 0))
+    const panelHeightShift = Math.abs((afterSave.panelHeight ?? 0) - (beforeSave.panelHeight ?? 0))
+    const saveBtnYShift = Math.abs((afterSave.saveBtnY ?? 0) - (beforeSave.saveBtnY ?? 0))
+    report.details.saveToastLayout = {
+      beforeSave,
+      afterSave,
+      panelYShift,
+      panelHeightShift,
+      saveBtnYShift,
+    }
     report.checks.settingsSaved = true
+    report.checks.toastFloatingSuccess = true
+    report.checks.zeroInlineErrorBlocks =
+      beforeSave.inlineErrorCount === 0 && afterSave.inlineErrorCount === 0
+    report.checks.toastZeroLayoutShift =
+      panelYShift === 0 && panelHeightShift === 0 && saveBtnYShift === 0
+
+    await waitFor(
+      '保存成功悬浮 Toast 自动消失',
+      async () => {
+        const state = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
+        return { ok: state?.toast === null, state }
+      },
+      { timeoutMs: 12_000, intervalMs: 200 },
+    )
+    report.checks.toastAutoDismiss = true
+
+    runPlaywrightJson(session, ['click', "button[role='tab']:has-text('自绘组件')"])
+    const beforeProgress = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
+    runPlaywrightJson(session, ['click', "button:has-text('开始进度（1/3）')"])
+    const step1 = await waitFor('进度 Toast 1/3', async () => {
+      const state = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
+      const ok =
+        state?.toast?.key === 'demo-progress' &&
+        state?.toast?.kind === 'progress' &&
+        String(state?.toast?.text ?? '').includes('1 / 3')
+      return { ok, state }
+    })
+    runPlaywrightJson(session, ['click', "button:has-text('推进进度（2/3）')"])
+    const step2 = await waitFor('进度 Toast 2/3 原位更新', async () => {
+      const state = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
+      const ok =
+        state?.toast?.key === 'demo-progress' &&
+        state?.toast?.kind === 'progress' &&
+        String(state?.toast?.text ?? '').includes('2 / 3')
+      return { ok, state }
+    })
+    runPlaywrightJson(session, ['click', "button:has-text('完成进度')"])
+    const stepDone = await waitFor('进度 Toast 原位切换为完成态', async () => {
+      const state = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
+      const ok =
+        state?.toast?.key === 'demo-progress' &&
+        state?.toast?.kind === 'success' &&
+        String(state?.toast?.text ?? '').includes('示例任务已完成')
+      return { ok, state }
+    })
+    const progressInstance1 = step1.state.toast.instance
+    const progressInstance2 = step2.state.toast.instance
+    const progressInstanceDone = stepDone.state.toast.instance
+    const progressShift = Math.abs((stepDone.state.panelY ?? 0) - (beforeProgress.panelY ?? 0))
+    report.details.progressToast = {
+      instances: [progressInstance1, progressInstance2, progressInstanceDone],
+      progressShift,
+    }
+    report.checks.toastProgressInPlace =
+      Boolean(progressInstance1) &&
+      progressInstance1 === progressInstance2 &&
+      progressInstance1 === progressInstanceDone &&
+      progressShift === 0
+
+    await waitFor(
+      '进度完成态悬浮 Toast 自动消失',
+      async () => {
+        const state = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
+        return { ok: state?.toast === null, state }
+      },
+      { timeoutMs: 12_000, intervalMs: 200 },
+    )
+    report.checks.toastProgressAutoDismiss = true
+
     report.details.uncaughtErrorsBeforeReload = evalInPage(session, UNCAUGHT_ERRORS_EXPRESSION)
     report.consoleErrorCountBeforeReload = countConsoleErrors(session)
 

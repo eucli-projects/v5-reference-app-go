@@ -1,24 +1,4 @@
 :root {
-  color: #111827;
-  background: #ffffff;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  overflow: hidden;
-  background: #ffffff;
-}
-
-.reference-app,
-.reference-app * {
-  box-sizing: border-box;
-}
-
-.reference-app {
   --reference-topbar-height: 40px;
   --reference-text: #111827;
   --reference-text-muted: #6b7280;
@@ -32,17 +12,42 @@ body {
   --reference-success-soft: #edf7ed;
   --reference-warning: #ed6c02;
   --reference-warning-soft: #fff4e5;
+  --reference-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: var(--reference-text);
+  background: var(--reference-surface);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--reference-surface);
+  font-family: var(--reference-font-sans);
+}
+
+.reference-app,
+.reference-app *,
+.reference-toast-viewport,
+.reference-toast-viewport * {
+  box-sizing: border-box;
+}
+
+.reference-app {
   height: 100vh;
   min-width: 0;
   display: flex;
   flex-direction: column;
   color: var(--reference-text);
-  background: #ffffff;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: var(--reference-surface);
+  font-family: var(--reference-font-sans);
 }
 
 .reference-app button,
-.reference-app input {
+.reference-app input,
+.reference-toast-viewport button {
   font: inherit;
 }
 
@@ -140,6 +145,7 @@ body {
   min-height: 0;
   padding: calc(var(--reference-topbar-height) + 16px) 16px 16px;
   overflow: auto;
+  scrollbar-gutter: stable;
   background: #fafafa;
 }
 
@@ -196,16 +202,12 @@ body {
   gap: 12px;
 }
 
-.reference-panel,
-.reference-error-card {
-  border: 1px solid var(--reference-border);
-  border-radius: 12px;
-  background: var(--reference-surface);
-}
-
 .reference-panel {
   min-width: 0;
   padding: 16px;
+  border: 1px solid var(--reference-border);
+  border-radius: 12px;
+  background: var(--reference-surface);
 }
 
 .reference-panel h2 {
@@ -298,18 +300,6 @@ body {
   font-size: 12px;
 }
 
-.reference-error-text {
-  color: #b91c1c;
-  overflow-wrap: anywhere;
-}
-
-.reference-error-card {
-  margin-top: 12px;
-  padding: 12px 16px;
-  color: var(--reference-danger);
-  background: var(--reference-danger-soft);
-}
-
 .reference-status-badge {
   width: fit-content;
   border-radius: 999px;
@@ -399,6 +389,253 @@ body {
   inset: 6px;
   border-radius: inherit;
   background: rgba(255, 255, 255, 0.88);
+}
+
+@keyframes reference-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes reference-toast-life {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  4% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  94% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(5px) scale(0.99);
+  }
+}
+
+@keyframes reference-toast-life-reduced {
+  0% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes reference-toast-settle {
+  0% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes reference-toast-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.reference-toast-viewport {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: clamp(24px, 5vh, 48px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+  font-family: var(--reference-font-sans);
+}
+
+.reference-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 38px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  background: rgba(24, 24, 27, 0.94);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.reference-toast-interactive {
+  padding-right: 10px;
+  pointer-events: auto;
+}
+
+.reference-toast-warning {
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+.reference-toast-error {
+  border-color: rgba(254, 202, 202, 0.28);
+  background: rgba(153, 27, 27, 0.96);
+  color: #ffffff;
+}
+
+.reference-toast-static {
+  animation: reference-toast-enter 150ms ease-out forwards;
+}
+
+.reference-toast-timed {
+  animation: reference-toast-life var(--reference-toast-duration, 2800ms) ease forwards;
+}
+
+.reference-toast-settle {
+  animation: reference-toast-settle var(--reference-toast-duration, 2800ms) ease forwards;
+}
+
+.reference-toast-interactive:hover,
+.reference-toast-interactive:focus-within {
+  animation-play-state: paused;
+}
+
+.reference-toast-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reference-toast-icon-info {
+  color: #93c5fd;
+}
+
+.reference-toast-icon-success,
+.reference-toast-icon-progress {
+  color: #6ee7b7;
+}
+
+.reference-toast-icon-warning {
+  color: #fcd34d;
+}
+
+.reference-toast-icon-error {
+  color: #fecaca;
+}
+
+.reference-toast-ring {
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.reference-toast-ring-spin {
+  animation: reference-toast-spin 900ms linear infinite;
+}
+
+.reference-toast-ring-track {
+  stroke: rgba(255, 255, 255, 0.22);
+}
+
+.reference-toast-ring-fill {
+  stroke: currentColor;
+  transition: stroke-dashoffset 180ms ease;
+}
+
+.reference-toast-text {
+  min-width: 0;
+  max-height: 28vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.reference-toast-progress-count {
+  margin-left: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #6ee7b7;
+  font-weight: 700;
+}
+
+.reference-toast-action,
+.reference-toast-close {
+  flex: 0 0 auto;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reference-toast-action {
+  min-height: 24px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.reference-toast-error .reference-toast-action {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.reference-toast-action:hover,
+.reference-toast-action:focus-visible {
+  background: rgba(255, 255, 255, 0.24);
+  outline: none;
+}
+
+.reference-toast-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: rgba(248, 250, 252, 0.84);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.reference-toast-close:hover,
+.reference-toast-close:focus-visible {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
+  outline: none;
+}
+
+.reference-toast-action:focus-visible,
+.reference-toast-close:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reference-toast-static {
+    animation: none;
+  }
+
+  .reference-toast-timed {
+    animation-name: reference-toast-life-reduced;
+  }
 }
 
 @media (max-width: 720px) {
