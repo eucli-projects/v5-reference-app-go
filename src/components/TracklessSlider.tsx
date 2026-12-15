@@ -7,6 +7,7 @@ type TracklessSliderProps = {
   max: number
   step: number
   onChange: (value: number) => void
+  onCommit?: (value: number) => void
   formatValue?: (value: number) => string
   disabled?: boolean
 }
@@ -31,10 +32,12 @@ export function snapValue(value: number, min: number, max: number, step: number)
 }
 
 export function TracklessSlider(props: TracklessSliderProps) {
-  const { label, value, min, max, step, onChange, formatValue = String, disabled = false } = props
+  const { label, value, min, max, step, onChange, onCommit, formatValue = String, disabled = false } = props
   const sliderRef = React.useRef<HTMLDivElement | null>(null)
   const activePointerIdRef = React.useRef<number | null>(null)
+  const lastValueRef = React.useRef<number>(snapValue(value, min, max, step))
   const safeValue = snapValue(value, min, max, step)
+  lastValueRef.current = safeValue
   const ratio = max === min ? 0 : (safeValue - min) / (max - min)
   const displayValue = formatValue(safeValue)
 
@@ -43,7 +46,9 @@ export function TracklessSlider(props: TracklessSliderProps) {
     if (!slider) return
     const rect = slider.getBoundingClientRect()
     const nextRatio = rect.width <= 0 ? 0 : clamp((clientX - rect.left) / rect.width, 0, 1)
-    onChange(snapValue(min + nextRatio * (max - min), min, max, step))
+    const nextValue = snapValue(min + nextRatio * (max - min), min, max, step)
+    lastValueRef.current = nextValue
+    onChange(nextValue)
   }, [max, min, onChange, step])
 
   const onPointerDown = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
@@ -61,12 +66,18 @@ export function TracklessSlider(props: TracklessSliderProps) {
   const onPointerEnd = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (activePointerIdRef.current !== event.pointerId) return
     activePointerIdRef.current = null
-    event.currentTarget.releasePointerCapture(event.pointerId)
-  }, [])
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    onCommit?.(lastValueRef.current)
+  }, [onCommit])
 
   const setByDelta = React.useCallback((delta: number) => {
-    onChange(snapValue(safeValue + delta, min, max, step))
-  }, [max, min, onChange, safeValue, step])
+    const next = snapValue(safeValue + delta, min, max, step)
+    lastValueRef.current = next
+    onChange(next)
+    onCommit?.(next)
+  }, [max, min, onChange, onCommit, safeValue, step])
 
   const onKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return
@@ -92,14 +103,18 @@ export function TracklessSlider(props: TracklessSliderProps) {
     }
     if (event.key === 'Home') {
       event.preventDefault()
+      lastValueRef.current = min
       onChange(min)
+      onCommit?.(min)
       return
     }
     if (event.key === 'End') {
       event.preventDefault()
+      lastValueRef.current = max
       onChange(max)
+      onCommit?.(max)
     }
-  }, [disabled, max, min, onChange, setByDelta, step])
+  }, [disabled, max, min, onChange, onCommit, setByDelta, step])
 
   return (
     <div className="trackless-slider">

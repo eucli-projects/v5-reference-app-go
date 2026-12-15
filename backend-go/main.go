@@ -46,10 +46,18 @@ type responseFrame struct {
 }
 
 type appSettings struct {
-	SchemaVersion int    `json:"schemaVersion"`
-	DataVersion   int    `json:"dataVersion"`
-	Message       string `json:"message"`
-	UpdatedAt     string `json:"updatedAt"`
+	SchemaVersion int             `json:"schemaVersion"`
+	DataVersion   int             `json:"dataVersion"`
+	Message       string          `json:"message"`
+	Theme         json.RawMessage `json:"theme,omitempty"`
+	Wallpaper     json.RawMessage `json:"wallpaper,omitempty"`
+	UpdatedAt     string          `json:"updatedAt"`
+}
+
+type settingsPatch struct {
+	Message   *string         `json:"message"`
+	Theme     json.RawMessage `json:"theme"`
+	Wallpaper json.RawMessage `json:"wallpaper"`
 }
 
 type metaDoc struct {
@@ -189,15 +197,48 @@ func (svc *service) dispatch(method string, params json.RawMessage) (any, error)
 	case "reference.settings.get":
 		return svc.readSettings()
 	case "reference.settings.save":
-		var payload struct {
-			Message string `json:"message"`
-		}
+		var patch settingsPatch
 		if len(params) > 0 {
-			if err := json.Unmarshal(params, &payload); err != nil {
+			if err := json.Unmarshal(params, &patch); err != nil {
 				return nil, fmt.Errorf("invalid settings payload: %w", err)
 			}
 		}
-		return svc.saveSettings(payload.Message)
+		return svc.updateSettings(patch)
+	case "reference.wallpaper.write":
+		var payload struct {
+			RelPath string `json:"relPath"`
+			DataURL string `json:"dataUrl"`
+		}
+		if err := json.Unmarshal(params, &payload); err != nil {
+			return nil, fmt.Errorf("invalid wallpaper write payload: %w", err)
+		}
+		if err := writeWallpaperFile(svc.dataDir, payload.RelPath, payload.DataURL); err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": true, "relPath": payload.RelPath}, nil
+	case "reference.wallpaper.read":
+		var payload struct {
+			RelPath string `json:"relPath"`
+		}
+		if err := json.Unmarshal(params, &payload); err != nil {
+			return nil, fmt.Errorf("invalid wallpaper read payload: %w", err)
+		}
+		dataURL, err := readWallpaperFile(svc.dataDir, payload.RelPath)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"relPath": payload.RelPath, "dataUrl": dataURL}, nil
+	case "reference.wallpaper.delete":
+		var payload struct {
+			RelPath string `json:"relPath"`
+		}
+		if err := json.Unmarshal(params, &payload); err != nil {
+			return nil, fmt.Errorf("invalid wallpaper delete payload: %w", err)
+		}
+		if err := removeWallpaperFile(svc.dataDir, payload.RelPath); err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": true, "relPath": payload.RelPath}, nil
 	default:
 		return nil, fmt.Errorf("unknown method: %s", method)
 	}
@@ -260,14 +301,40 @@ func (svc *service) readSettings() (appSettings, error) {
 }
 
 func (svc *service) saveSettings(message string) (appSettings, error) {
-	settings := appSettings{SchemaVersion: dataSchemaVersion, DataVersion: dataVersion, Message: strings.TrimSpace(message), UpdatedAt: nowText()}
-	if settings.Message == "" {
-		settings.Message = defaultMessage
+	return svc.updateSettings(settingsPatch{Message: &message})
+}
+
+func (svc *service) updateSettings(patch settingsPatch) (appSettings, error) {
+	current, err := svc.readSettings()
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return appSettings{}, err
+		}
+		current = appSettings{
+			SchemaVersion: dataSchemaVersion,
+			DataVersion:   dataVersion,
+			Message:       defaultMessage,
+		}
 	}
-	if err := writeJSON(filepath.Join(svc.dataDir, settingsFile), settings); err != nil {
+	current.SchemaVersion = dataSchemaVersion
+	current.DataVersion = dataVersion
+	if patch.Message != nil {
+		current.Message = strings.TrimSpace(*patch.Message)
+	}
+	if strings.TrimSpace(current.Message) == "" {
+		current.Message = defaultMessage
+	}
+	if len(patch.Theme) > 0 && string(patch.Theme) != "null" {
+		current.Theme = patch.Theme
+	}
+	if len(patch.Wallpaper) > 0 && string(patch.Wallpaper) != "null" {
+		current.Wallpaper = patch.Wallpaper
+	}
+	current.UpdatedAt = nowText()
+	if err := writeJSON(filepath.Join(svc.dataDir, settingsFile), current); err != nil {
 		return appSettings{}, err
 	}
-	return settings, nil
+	return current, nil
 }
 
 func writeReady(port int) error {

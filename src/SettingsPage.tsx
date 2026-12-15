@@ -3,12 +3,20 @@ import { SettingsTabs, type SettingsTabItem } from './components/SettingsTabs'
 import { TracklessSlider } from './components/TracklessSlider'
 import { useToast } from './feedback'
 import { ScrollArea } from './scrollbar'
+import {
+  ColorThemeSettings,
+  type ColorThemeDraft,
+  type ColorThemeSettingsModel,
+} from './theme'
 import type { BackendPhase, DataDirStatus, DirectClient, FwLaunchInfo, ReferenceSettings } from './types'
+import { WallpaperSettings, type WallpaperSettingsModel } from './wallpaper'
 
-type SettingsTab = 'overview' | 'data' | 'backend' | 'example' | 'components'
+type SettingsTab = 'overview' | 'theme' | 'wallpaper' | 'data' | 'backend' | 'example' | 'components'
 
 const SETTINGS_TABS: Array<SettingsTabItem<SettingsTab>> = [
   { id: 'overview', label: '概览' },
+  { id: 'theme', label: '主题配色' },
+  { id: 'wallpaper', label: '壁纸' },
   { id: 'data', label: '数据' },
   { id: 'backend', label: '后台' },
   { id: 'example', label: '示例设置' },
@@ -32,6 +40,13 @@ type SettingsPageProps = {
   client: DirectClient | null
   phase: BackendPhase
   busy: boolean
+  themeSettings: ColorThemeSettingsModel
+  themeDraft: ColorThemeDraft | null
+  wallpaperSettings: WallpaperSettingsModel
+  onThemeDraftChange: (draft: ColorThemeDraft | null) => void
+  onCommitThemeSettings: (next: ColorThemeSettingsModel, toastMessage: string) => Promise<void> | void
+  onPreviewWallpaperSettings: (next: WallpaperSettingsModel) => void
+  onCommitWallpaperSettings: (next: WallpaperSettingsModel, toastMessage?: string) => Promise<void> | void
   onMessageChange: (message: string) => void
   onSaveSettings: () => Promise<void> | void
   onPickDataDir: () => Promise<void> | void
@@ -59,6 +74,13 @@ export function SettingsPage(props: SettingsPageProps) {
     client,
     phase,
     busy,
+    themeSettings,
+    themeDraft,
+    wallpaperSettings,
+    onThemeDraftChange,
+    onCommitThemeSettings,
+    onPreviewWallpaperSettings,
+    onCommitWallpaperSettings,
     onMessageChange,
     onSaveSettings,
     onPickDataDir,
@@ -124,6 +146,26 @@ export function SettingsPage(props: SettingsPageProps) {
             </dl>
           </article>
         </div>
+      ))}
+
+      {renderPanel('theme', (
+        <ColorThemeSettings
+          settings={themeSettings}
+          draft={themeDraft}
+          busy={busy}
+          onDraftChange={onThemeDraftChange}
+          onCommitSettings={onCommitThemeSettings}
+        />
+      ))}
+
+      {renderPanel('wallpaper', (
+        <WallpaperSettings
+          settings={wallpaperSettings}
+          client={client}
+          busy={busy}
+          onPreviewSettings={onPreviewWallpaperSettings}
+          onCommitSettings={onCommitWallpaperSettings}
+        />
       ))}
 
       {renderPanel('data', (

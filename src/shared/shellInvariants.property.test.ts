@@ -17,6 +17,13 @@ import {
   measureScrollMetrics,
   thumbTravelSize,
 } from '../scrollbar/metrics'
+import { formatCssColor, parseCssColor, wcagContrast } from '../theme/colorMath'
+import {
+  WALLPAPER_MAX_SCALE,
+  WALLPAPER_MIN_SCALE,
+  applyWallpaperPanDrag,
+  applyWallpaperWheelZoom,
+} from '../wallpaper/model'
 
 const DEFAULT_SEED = 20261211
 const DEFAULT_RUNS = 120
@@ -283,6 +290,65 @@ describe('壳级纯函数属性不变量', () => {
           expect(nextLow).toBeLessThanOrEqual(maxScroll)
           expect(nextHigh).toBeGreaterThanOrEqual(nextLow)
           expect(nextHigh).toBeLessThanOrEqual(maxScroll)
+        },
+      ),
+      PROPERTY_OPTIONS,
+    )
+  })
+
+  it('CSS 颜色解析/格式化往返无损且 WCAG 对比度对称并落在 [1, 21]', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 255 }),
+        fc.integer({ min: 0, max: 255 }),
+        fc.integer({ min: 0, max: 255 }),
+        fc.integer({ min: 0, max: 255 }),
+        fc.integer({ min: 0, max: 255 }),
+        fc.integer({ min: 0, max: 255 }),
+        (r1, g1, b1, r2, g2, b2) => {
+          const c1 = formatCssColor({ r: r1, g: g1, b: b1, a: 1 })
+          const c2 = formatCssColor({ r: r2, g: g2, b: b2, a: 1 })
+          expect(parseCssColor(c1)).toEqual({ r: r1, g: g1, b: b1, a: 1 })
+          const ratioAB = wcagContrast(c1, c2)
+          const ratioBA = wcagContrast(c2, c1)
+          expect(ratioAB).toBeGreaterThanOrEqual(1)
+          expect(ratioAB).toBeLessThanOrEqual(21.01)
+          expect(Math.abs(ratioAB - ratioBA)).toBeLessThan(1e-9)
+        },
+      ),
+      PROPERTY_OPTIONS,
+    )
+  })
+
+  it('壁纸拖拽平移与滚轮缩放始终保持 x/y ∈ [0,100] 且 scale ∈ [1,4]', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: 100, noNaN: true, noDefaultInfinity: true }),
+        fc.double({ min: 0, max: 100, noNaN: true, noDefaultInfinity: true }),
+        fc.double({ min: WALLPAPER_MIN_SCALE, max: WALLPAPER_MAX_SCALE, noNaN: true, noDefaultInfinity: true }),
+        fc.double({ min: -2000, max: 2000, noNaN: true, noDefaultInfinity: true }),
+        fc.double({ min: -2000, max: 2000, noNaN: true, noDefaultInfinity: true }),
+        fc.integer({ min: 100, max: 2000 }),
+        fc.integer({ min: 100, max: 1200 }),
+        fc.double({ min: -4000, max: 4000, noNaN: true, noDefaultInfinity: true }),
+        (x, y, scale, deltaX, deltaY, viewportWidth, viewportHeight, wheelDelta) => {
+          const panned = applyWallpaperPanDrag({
+            startView: { x, y, scale },
+            deltaX,
+            deltaY,
+            viewportWidth,
+            viewportHeight,
+          })
+          expect(panned.x).toBeGreaterThanOrEqual(0)
+          expect(panned.x).toBeLessThanOrEqual(100)
+          expect(panned.y).toBeGreaterThanOrEqual(0)
+          expect(panned.y).toBeLessThanOrEqual(100)
+          expect(panned.scale).toBeGreaterThanOrEqual(WALLPAPER_MIN_SCALE)
+          expect(panned.scale).toBeLessThanOrEqual(WALLPAPER_MAX_SCALE)
+
+          const zoomed = applyWallpaperWheelZoom(panned, wheelDelta)
+          expect(zoomed.scale).toBeGreaterThanOrEqual(WALLPAPER_MIN_SCALE)
+          expect(zoomed.scale).toBeLessThanOrEqual(WALLPAPER_MAX_SCALE)
         },
       ),
       PROPERTY_OPTIONS,

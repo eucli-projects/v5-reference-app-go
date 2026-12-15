@@ -179,7 +179,9 @@ const MESSAGE_INPUT_STATE_EXPRESSION = `() => { const input = document.querySele
 
 const LAYOUT_AND_TOAST_EXPRESSION = `() => { const panel = document.querySelector('.reference-settings-panel:not([hidden]) .reference-panel'); const saveBtn = Array.from(document.querySelectorAll('button')).find(btn => (btn.textContent || '').trim() === '保存设置'); const viewport = document.querySelector('[data-area=toast-viewport]'); const toast = document.querySelector('[data-toast]'); const inlineErrors = document.querySelectorAll('.reference-error-card, .reference-error-text').length; return { panelY: panel ? panel.getBoundingClientRect().y : null, panelHeight: panel ? panel.getBoundingClientRect().height : null, saveBtnY: saveBtn ? saveBtn.getBoundingClientRect().y : null, inlineErrorCount: inlineErrors, toast: toast ? { name: toast.getAttribute('data-toast'), key: toast.getAttribute('data-toast-key'), kind: toast.getAttribute('data-kind'), instance: toast.getAttribute('data-toast-instance'), text: (toast.textContent || '').trim(), viewportPosition: viewport ? getComputedStyle(viewport).position : null } : null }; }`
 
-const SCROLLBAR_STATE_EXPRESSION = `() => { const page = document.querySelector('.reference-settings-page'); const autoBox = document.querySelector('[data-demo-scroll="auto"]'); const managedBox = document.querySelector('[data-demo-scroll="managed"]'); const managedRoot = managedBox ? managedBox.closest('[data-scroll-area="true"]') : null; const overlayVp = document.querySelector('[data-overlay-scrollbar-viewport="true"]'); const measureTrack = (el) => { if (!el) return null; const cs = getComputedStyle(el); const bx = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0); const by = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0); return { trackX: Math.round(el.offsetWidth - el.clientWidth - bx), trackY: Math.round(el.offsetHeight - el.clientHeight - by), scrollTop: el.scrollTop, scrollLeft: el.scrollLeft, canY: el.scrollHeight > el.clientHeight + 1, canX: el.scrollWidth > el.clientWidth + 1 }; }; const thumbInfo = (root, axis) => { const el = root ? root.querySelector('[data-scrollbar-thumb="' + axis + '"]') : null; if (!el) return null; const r = el.getBoundingClientRect(); return { width: Math.round(r.width), height: Math.round(r.height), top: Math.round(r.top), left: Math.round(r.left), backgroundColor: getComputedStyle(el).backgroundColor }; }; return { pageGutter: page ? getComputedStyle(page).scrollbarGutter : null, autoBox: measureTrack(autoBox), managedBox: measureTrack(managedBox), overlayViewportPosition: overlayVp ? getComputedStyle(overlayVp).position : null, overlayThumbY: thumbInfo(overlayVp, 'y'), overlayThumbX: thumbInfo(overlayVp, 'x'), managedThumbY: thumbInfo(managedRoot, 'y') }; }`
+const SCROLLBAR_STATE_EXPRESSION = `() => { const page = document.querySelector('.reference-settings-page'); const autoBox = document.querySelector('[data-demo-scroll="auto"]'); const managedBox = document.querySelector('[data-demo-scroll="managed"]'); const managedRoot = managedBox ? managedBox.closest('[data-scroll-area="true"]') : null; const overlayVp = document.querySelector('[data-overlay-scrollbar-viewport="true"]'); const probe = document.createElement('span'); probe.style.color = 'var(--reference-accent)'; document.body.appendChild(probe); const expectedAccent = getComputedStyle(probe).color; probe.remove(); const measureTrack = (el) => { if (!el) return null; const cs = getComputedStyle(el); const bx = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0); const by = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0); return { trackX: Math.round(el.offsetWidth - el.clientWidth - bx), trackY: Math.round(el.offsetHeight - el.clientHeight - by), scrollTop: el.scrollTop, scrollLeft: el.scrollLeft, canY: el.scrollHeight > el.clientHeight + 1, canX: el.scrollWidth > el.clientWidth + 1 }; }; const thumbInfo = (root, axis) => { const el = root ? root.querySelector('[data-scrollbar-thumb="' + axis + '"]') : null; if (!el) return null; const r = el.getBoundingClientRect(); return { width: Math.round(r.width), height: Math.round(r.height), top: Math.round(r.top), left: Math.round(r.left), backgroundColor: getComputedStyle(el).backgroundColor }; }; return { expectedAccent, pageGutter: page ? getComputedStyle(page).scrollbarGutter : null, autoBox: measureTrack(autoBox), managedBox: measureTrack(managedBox), overlayViewportPosition: overlayVp ? getComputedStyle(overlayVp).position : null, overlayThumbY: thumbInfo(overlayVp, 'y'), overlayThumbX: thumbInfo(overlayVp, 'x'), managedThumbY: thumbInfo(managedRoot, 'y') }; }`
+
+const APPEARANCE_STATE_EXPRESSION = `() => { const main = document.querySelector('main[data-backend-phase]'); const wpLayer = document.querySelector('[data-wallpaper-layer="true"]'); const wpImg = wpLayer ? wpLayer.querySelector('img') : null; const readout = document.querySelector('[data-wallpaper-readout="true"]'); const rootStyle = getComputedStyle(document.documentElement); return { themePreset: main ? main.getAttribute('data-theme-preset') : null, themeMode: main ? main.getAttribute('data-theme-mode') : null, accent: rootStyle.getPropertyValue('--reference-accent').trim(), canvas: rootStyle.getPropertyValue('--reference-canvas').trim(), wallpaperActive: main ? main.getAttribute('data-wallpaper-active') : null, wallpaperId: wpLayer ? wpLayer.getAttribute('data-wallpaper-id') : null, wallpaperTransform: wpImg ? wpImg.style.transform : null, editorOpen: !!document.querySelector('[data-wallpaper-editor="true"]'), readout: readout ? (readout.textContent || '').trim() : null }; }`
 
 function writeJson(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
@@ -391,7 +393,7 @@ async function runInner() {
           state?.overlayViewportPosition === 'fixed' &&
           (state?.overlayThumbY?.height ?? 0) >= 24 &&
           (state?.overlayThumbX?.width ?? 0) >= 24 &&
-          state?.overlayThumbY?.backgroundColor === 'rgb(25, 118, 210)'
+          state?.overlayThumbY?.backgroundColor === state?.expectedAccent
         return { ok, state }
       },
       { timeoutMs: 10_000, intervalMs: 100 },
@@ -416,11 +418,60 @@ async function runInner() {
       scrollAfter.overlayViewportPosition === 'fixed' &&
       (scrollAfter.overlayThumbY?.height ?? 0) >= 24 &&
       (scrollAfter.overlayThumbX?.width ?? 0) >= 24 &&
-      scrollAfter.overlayThumbY?.backgroundColor === 'rgb(25, 118, 210)'
+      scrollAfter.overlayThumbY?.backgroundColor === scrollAfter.expectedAccent
     report.checks.scrollbarAutoFade = true
     report.checks.scrollbarManagedAlwaysVisible =
       (scrollBefore.managedThumbY?.height ?? 0) >= 24 &&
-      scrollBefore.managedThumbY?.backgroundColor === 'rgb(25, 118, 210)'
+      scrollBefore.managedThumbY?.backgroundColor === scrollBefore.expectedAccent
+
+    runPlaywrightJson(session, ['click', "button[role='tab']:has-text('主题配色')"])
+    const themeBefore = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
+    runPlaywrightJson(session, ['click', "[data-theme-preset='sakura-night']"])
+    const themeSwitched = await waitFor('切换深色主题预设生效', async () => {
+      const state = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
+      const ok =
+        state?.themePreset === 'sakura-night' &&
+        state?.themeMode === 'dark' &&
+        state?.accent !== themeBefore.accent
+      return { ok, state }
+    })
+    report.checks.themePresetSwitch = true
+
+    runPlaywrightJson(session, ['click', "button[role='tab']:has-text('壁纸')"])
+    runPlaywrightJson(session, ['click', "[data-wallpaper-preset='builtin-aurora-ribbon']"])
+    const wpEnabled = await waitFor('切换并启用多预设壁纸生效', async () => {
+      const state = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
+      const ok =
+        state?.wallpaperActive === 'true' && state?.wallpaperId === 'builtin-aurora-ribbon'
+      return { ok, state }
+    })
+    runPlaywrightJson(session, ['click', "button:has-text('调整取景')"])
+    await waitFor('壁纸取景弹窗打开', async () => {
+      const state = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
+      return { ok: state?.editorOpen === true, state }
+    })
+    runPlaywrightJson(session, ['click', "[data-wallpaper-editor='true'] button:has-text('放大')"])
+    runPlaywrightJson(session, ['click', "[data-wallpaper-editor='true'] button:has-text('放大')"])
+    const zoomedEditor = await waitFor('壁纸取景放大倍率生效', async () => {
+      const state = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
+      return { ok: Boolean(state?.readout && !state.readout.includes('1.00×')), state }
+    })
+    runPlaywrightJson(session, ['click', "[data-wallpaper-editor='true'] button:has-text('保存取景')"])
+    const wpSaved = await waitFor('壁纸取景保存并关闭弹窗', async () => {
+      const state = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
+      const ok =
+        state?.editorOpen === false &&
+        Boolean(state?.wallpaperTransform && !state.wallpaperTransform.includes('scale(1.05)'))
+      return { ok, state }
+    })
+    report.details.appearance = {
+      themeBefore,
+      themeSwitched: themeSwitched.state,
+      wpEnabled: wpEnabled.state,
+      zoomedEditor: zoomedEditor.state,
+      wpSaved: wpSaved.state,
+    }
+    report.checks.wallpaperPresetAndZoom = true
 
     report.details.uncaughtErrorsBeforeReload = evalInPage(session, UNCAUGHT_ERRORS_EXPRESSION)
     report.consoleErrorCountBeforeReload = countConsoleErrors(session)
@@ -437,8 +488,16 @@ async function runInner() {
       const state = evalInPage(session, MESSAGE_INPUT_STATE_EXPRESSION)
       return { ok: state?.visible === true && state?.value === SMOKE_MESSAGE, state }
     })
+    const appearanceAfterReload = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
     report.checks.settingsPersistedAfterReload = true
+    report.checks.appearancePersistedAfterReload =
+      appearanceAfterReload.themePreset === 'sakura-night' &&
+      appearanceAfterReload.themeMode === 'dark' &&
+      appearanceAfterReload.wallpaperActive === 'true' &&
+      appearanceAfterReload.wallpaperId === 'builtin-aurora-ribbon' &&
+      Boolean(appearanceAfterReload.wallpaperTransform && !appearanceAfterReload.wallpaperTransform.includes('scale(1.05)'))
     report.details.settingsPersisted = persisted.state
+    report.details.appearanceAfterReload = appearanceAfterReload
 
     const uncaughtAfterReload = evalInPage(session, UNCAUGHT_ERRORS_EXPRESSION)
     report.details.uncaughtErrorsAfterReload = uncaughtAfterReload

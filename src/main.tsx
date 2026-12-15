@@ -8,6 +8,14 @@ import { AppFeedback, ToastProvider, useToast } from './feedback'
 import { ReferenceTopbar } from './ReferenceTopbar'
 import { installOverlayScrollbar, OverlayScrollbarViewport } from './scrollbar'
 import { SettingsPage } from './SettingsPage'
+import {
+  ThemeStyle,
+  defaultColorThemeSettings,
+  normalizeColorThemeSettings,
+  resolveColorThemePreview,
+  type ColorThemeDraft,
+  type ColorThemeSettingsModel,
+} from './theme'
 import type {
   BackendPhase,
   DataDirStatus,
@@ -17,6 +25,14 @@ import type {
 } from './types'
 import { DEFAULT_LAUNCH_INFO } from './types'
 import { installExternalLinkGuard } from './externalLinkGuard'
+import {
+  WallpaperBackdrop,
+  defaultWallpaperSettings,
+  normalizeWallpaperSettings,
+  preloadWallpaperPresets,
+  resolveActiveWallpaper,
+  type WallpaperSettingsModel,
+} from './wallpaper'
 import './styles.css'
 
 function currentAppWindow() {
@@ -36,6 +52,13 @@ function AppShell() {
   const [status, setStatus] = React.useState<DataDirStatus | null>(null)
   const [settings, setSettings] = React.useState<ReferenceSettings | null>(null)
   const [message, setMessage] = React.useState('')
+  const [themeSettings, setThemeSettings] = React.useState<ColorThemeSettingsModel>(
+    defaultColorThemeSettings,
+  )
+  const [themeDraft, setThemeDraft] = React.useState<ColorThemeDraft | null>(null)
+  const [wallpaperSettings, setWallpaperSettings] = React.useState<WallpaperSettingsModel>(
+    defaultWallpaperSettings,
+  )
   const [health, setHealth] = React.useState<Record<string, unknown> | null>(null)
   const [client, setClient] = React.useState<DirectClient | null>(null)
   const [phase, setPhase] = React.useState<BackendPhase>('starting')
@@ -70,6 +93,20 @@ function AppShell() {
     return next
   }, [])
 
+  const applyLoadedSettings = React.useCallback(
+    (nextSettings: ReferenceSettings, activeClient: DirectClient | null) => {
+      const normalizedTheme = normalizeColorThemeSettings(nextSettings.theme)
+      const normalizedWallpaper = normalizeWallpaperSettings(nextSettings.wallpaper)
+      setSettings(nextSettings)
+      setMessage(nextSettings.message)
+      setThemeSettings(normalizedTheme)
+      setThemeDraft(null)
+      setWallpaperSettings(normalizedWallpaper)
+      preloadWallpaperPresets(activeClient, normalizedWallpaper.presets)
+    },
+    [],
+  )
+
   const connect = React.useCallback(async (options?: {
     restartBackend?: boolean
     successMessage?: string
@@ -87,8 +124,7 @@ function AppShell() {
         nextClient.request<Record<string, unknown>>('reference.health'),
       ])
       setClient(nextClient)
-      setSettings(nextSettings)
-      setMessage(nextSettings.message)
+      applyLoadedSettings(nextSettings, nextClient)
       setHealth(nextHealth)
       setPhase('ready')
       await refreshStatus()
@@ -102,7 +138,7 @@ function AppShell() {
     } finally {
       setBusy(false)
     }
-  }, [client, refreshStatus, toast])
+  }, [applyLoadedSettings, client, refreshStatus, toast])
 
   React.useEffect(() => {
     markAppReady()
@@ -164,6 +200,50 @@ function AppShell() {
     }
   }, [client, message, toast])
 
+  const commitThemeSettings = React.useCallback(
+    async (nextTheme: ColorThemeSettingsModel, toastMessage: string) => {
+      const normalized = normalizeColorThemeSettings(nextTheme)
+      setThemeSettings(normalized)
+      if (!client) {
+        toast.show(toastMessage, 'success')
+        return
+      }
+      try {
+        const saved = await client.request<ReferenceSettings>('reference.settings.save', {
+          theme: normalized,
+        })
+        setSettings(saved)
+        setThemeSettings(normalizeColorThemeSettings(saved.theme))
+        toast.show(toastMessage, 'success')
+      } catch (e) {
+        toast.show(errorMessage(e, '保存配色主题失败'), 'error')
+      }
+    },
+    [client, toast],
+  )
+
+  const commitWallpaperSettings = React.useCallback(
+    async (nextWallpaper: WallpaperSettingsModel, toastMessage?: string) => {
+      const normalized = normalizeWallpaperSettings(nextWallpaper)
+      setWallpaperSettings(normalized)
+      if (!client) {
+        if (toastMessage) toast.show(toastMessage, 'success')
+        return
+      }
+      try {
+        const saved = await client.request<ReferenceSettings>('reference.settings.save', {
+          wallpaper: normalized,
+        })
+        setSettings(saved)
+        setWallpaperSettings(normalizeWallpaperSettings(saved.wallpaper))
+        if (toastMessage) toast.show(toastMessage, 'success')
+      } catch (e) {
+        toast.show(errorMessage(e, '保存壁纸设置失败'), 'error')
+      }
+    },
+    [client, toast],
+  )
+
   const pickDataDir = React.useCallback(async () => {
     if (!isTauriRuntime()) return
     setBusy(true)
@@ -186,53 +266,81 @@ function AppShell() {
     [connect],
   )
 
+  const activeThemePreset = resolveColorThemePreview(themeSettings, themeDraft)
+  const activeWallpaper = resolveActiveWallpaper(wallpaperSettings)
+  const appStyle = activeWallpaper
+    ? ({
+        '--reference-topbar-live-opacity': `${wallpaperSettings.surface.topbarOpacity}%`,
+        '--reference-topbar-live-blur': `${wallpaperSettings.surface.topbarBlur}px`,
+      } as React.CSSProperties)
+    : undefined
+
   return (
-    <main className="reference-app" data-backend-phase={phase}>
-      <ReferenceTopbar
-        page={page}
-        standalone={launchInfo.standalone}
-        onBack={() => setPage('home')}
-        onOpenSettings={() => setPage('settings')}
-        onStartDragging={() => currentAppWindow()?.startDragging()}
-        windowActions={{
-          minimize: () => currentAppWindow()?.minimize(),
-          toggleMaximize: () => currentAppWindow()?.toggleMaximize(),
-          closeToTray: () => (isTauriRuntime() ? invoke('hide_to_tray') : undefined),
-        }}
-      />
+    <>
+      <ThemeStyle preset={activeThemePreset} />
+      <main
+        className="reference-app"
+        style={appStyle}
+        data-backend-phase={phase}
+        data-theme-preset={activeThemePreset.id}
+        data-theme-mode={activeThemePreset.mode}
+        data-wallpaper-active={String(Boolean(activeWallpaper))}
+      >
+        <WallpaperBackdrop settings={wallpaperSettings} />
 
-      <div className="reference-content" data-area="content">
-        {page === 'settings' ? (
-          <SettingsPage
-            launchInfo={launchInfo}
-            initialCommand={initialCommand}
-            runtimeCommand={runtimeCommand}
-            status={status}
-            settings={settings}
-            message={message}
-            health={health}
-            client={client}
-            phase={phase}
-            busy={busy}
-            onMessageChange={setMessage}
-            onSaveSettings={saveSettings}
-            onPickDataDir={pickDataDir}
-            onRestartBackend={restartBackend}
-          />
-        ) : null}
-      </div>
+        <ReferenceTopbar
+          page={page}
+          standalone={launchInfo.standalone}
+          onBack={() => setPage('home')}
+          onOpenSettings={() => setPage('settings')}
+          onStartDragging={() => currentAppWindow()?.startDragging()}
+          windowActions={{
+            minimize: () => currentAppWindow()?.minimize(),
+            toggleMaximize: () => currentAppWindow()?.toggleMaximize(),
+            closeToTray: () => (isTauriRuntime() ? invoke('hide_to_tray') : undefined),
+          }}
+        />
 
-      <AppFeedback
-        phase={phase}
-        connectionError={connectionError}
-        canPickDataDir={isTauriRuntime()}
-        onRetry={() => void restartBackend()}
-        onPickDataDir={() => void pickDataDir()}
-        onDismissConnectionError={() => setConnectionError(null)}
-      />
+        <div className="reference-content" data-area="content">
+          {page === 'settings' ? (
+            <SettingsPage
+              launchInfo={launchInfo}
+              initialCommand={initialCommand}
+              runtimeCommand={runtimeCommand}
+              status={status}
+              settings={settings}
+              message={message}
+              health={health}
+              client={client}
+              phase={phase}
+              busy={busy}
+              themeSettings={themeSettings}
+              themeDraft={themeDraft}
+              wallpaperSettings={wallpaperSettings}
+              onThemeDraftChange={setThemeDraft}
+              onCommitThemeSettings={commitThemeSettings}
+              onPreviewWallpaperSettings={setWallpaperSettings}
+              onCommitWallpaperSettings={commitWallpaperSettings}
+              onMessageChange={setMessage}
+              onSaveSettings={saveSettings}
+              onPickDataDir={pickDataDir}
+              onRestartBackend={restartBackend}
+            />
+          ) : null}
+        </div>
 
-      <OverlayScrollbarViewport />
-    </main>
+        <AppFeedback
+          phase={phase}
+          connectionError={connectionError}
+          canPickDataDir={isTauriRuntime()}
+          onRetry={() => void restartBackend()}
+          onPickDataDir={() => void pickDataDir()}
+          onDismissConnectionError={() => setConnectionError(null)}
+        />
+
+        <OverlayScrollbarViewport />
+      </main>
+    </>
   )
 }
 

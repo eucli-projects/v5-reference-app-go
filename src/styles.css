@@ -1,21 +1,11 @@
+/* 样式层严禁硬编码颜色：全部色值由 src/theme/presets.ts 派生并由 ThemeStyle 注入 :root 语义变量。 */
+
 :root {
   --reference-topbar-height: 40px;
-  --reference-text: #111827;
-  --reference-text-muted: #6b7280;
-  --reference-border: rgba(0, 0, 0, 0.12);
-  --reference-surface: #ffffff;
-  --reference-surface-muted: #f5f5f5;
-  --reference-accent: #1976d2;
-  --reference-scrollbar-thumb: var(--reference-accent);
-  --reference-danger: #d32f2f;
-  --reference-danger-soft: #fef2f2;
-  --reference-success: #2e7d32;
-  --reference-success-soft: #edf7ed;
-  --reference-warning: #ed6c02;
-  --reference-warning-soft: #fff4e5;
   --reference-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  --reference-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--reference-text);
-  background: var(--reference-surface);
+  background: var(--reference-canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -25,7 +15,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   overflow: hidden;
-  background: var(--reference-surface);
+  color: var(--reference-text);
+  background: var(--reference-canvas);
   font-family: var(--reference-font-sans);
 }
 
@@ -56,24 +47,57 @@ body {
 .reference-toast-viewport,
 .reference-toast-viewport *,
 .reference-scrollbar-viewport,
-.reference-scrollbar-viewport * {
+.reference-scrollbar-viewport *,
+.reference-modal-backdrop,
+.reference-modal-backdrop * {
   box-sizing: border-box;
 }
 
 .reference-app {
+  position: relative;
+  isolation: isolate;
   height: 100vh;
   min-width: 0;
   display: flex;
   flex-direction: column;
   color: var(--reference-text);
-  background: var(--reference-surface);
+  background: var(--reference-canvas);
   font-family: var(--reference-font-sans);
+}
+
+.reference-app[data-wallpaper-active="true"] {
+  background: transparent;
 }
 
 .reference-app button,
 .reference-app input,
-.reference-toast-viewport button {
+.reference-app textarea,
+.reference-toast-viewport button,
+.reference-modal-backdrop button,
+.reference-modal-backdrop input,
+.reference-modal-backdrop textarea {
   font: inherit;
+}
+
+.reference-wallpaper-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reference-wallpaper-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.reference-wallpaper-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .reference-topbar {
@@ -89,9 +113,15 @@ body {
   align-items: center;
   gap: 4px;
   color: var(--reference-text);
-  background: rgba(255, 255, 255, 1);
+  background: var(--reference-topbar-bg);
   user-select: none;
   -webkit-user-select: none;
+}
+
+.reference-app[data-wallpaper-active="true"] .reference-topbar {
+  background: color-mix(in srgb, var(--reference-topbar-bg) var(--reference-topbar-live-opacity, 82%), transparent);
+  backdrop-filter: blur(var(--reference-topbar-live-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--reference-topbar-live-blur, 10px));
 }
 
 .reference-topbar-title {
@@ -110,7 +140,8 @@ body {
 
 .reference-icon-button,
 .reference-window-controls button,
-.reference-actions button {
+.reference-actions button,
+.reference-btn {
   appearance: none;
   border: 0;
   color: inherit;
@@ -127,20 +158,20 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: rgba(0, 0, 0, 0.72);
+  color: var(--reference-control-text);
 }
 
 .reference-icon-button:hover,
 .reference-window-controls button:hover,
 .reference-icon-button:focus-visible,
 .reference-window-controls button:focus-visible {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--reference-hover-bg);
   outline: none;
 }
 
 .reference-icon-button:focus-visible,
 .reference-window-controls button:focus-visible {
-  box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.35);
+  box-shadow: 0 0 0 2px var(--reference-accent-ring);
 }
 
 .reference-window-controls {
@@ -152,11 +183,13 @@ body {
 
 .reference-window-controls .reference-close-button:hover,
 .reference-window-controls .reference-close-button:focus-visible {
-  color: #ffffff;
-  background: var(--reference-danger);
+  color: var(--reference-close-hover-text);
+  background: var(--reference-close-hover-bg);
 }
 
 .reference-content {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -168,16 +201,20 @@ body {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: calc(var(--reference-topbar-height) + 16px) 16px 16px;
+  padding: calc(var(--reference-topbar-height) + 16px) 16px 20px;
   scroll-padding-top: var(--reference-topbar-height);
   overflow: auto;
-  background: #fafafa;
+  background: var(--reference-canvas);
+}
+
+.reference-app[data-wallpaper-active="true"] .reference-settings-page {
+  background: transparent;
 }
 
 .reference-settings-toolbar {
   border-radius: 24px;
   padding: 4px 6px;
-  background: rgba(17, 24, 39, 0.045);
+  background: var(--reference-toolbar-bg);
 }
 
 .reference-settings-tabs {
@@ -203,22 +240,22 @@ body {
 }
 
 .reference-settings-tab:hover {
-  background: rgba(17, 24, 39, 0.06);
+  background: var(--reference-tab-hover-bg);
 }
 
 .reference-settings-tab:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.2);
+  box-shadow: 0 0 0 3px var(--reference-accent-soft);
 }
 
 .reference-settings-tab[aria-selected="true"] {
   color: var(--reference-accent);
-  background: rgba(25, 118, 210, 0.14);
+  background: var(--reference-accent-soft);
   font-weight: 700;
 }
 
 .reference-settings-panel {
-  padding-top: 8px;
+  padding-top: 10px;
 }
 
 .reference-settings-stack {
@@ -230,8 +267,27 @@ body {
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--reference-border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--reference-surface);
+}
+
+.reference-app[data-wallpaper-active="true"] .reference-panel {
+  background: color-mix(in srgb, var(--reference-surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.reference-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.reference-panel-head h2 {
+  margin: 0 0 4px;
 }
 
 .reference-panel h2 {
@@ -261,14 +317,19 @@ body {
 
 .reference-panel pre {
   margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--reference-code-bg);
+  color: var(--reference-code-text);
+  font-family: var(--reference-font-mono);
+  font-size: 12px;
   overflow: auto;
   white-space: pre-wrap;
-  color: #374151;
 }
 
 .reference-field {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .reference-field span {
@@ -281,14 +342,14 @@ body {
   width: 100%;
   border: 1px solid transparent;
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 9px 12px;
   color: var(--reference-text);
-  background: var(--reference-surface-muted);
+  background: var(--reference-input-bg);
 }
 
 .reference-field input:focus {
-  border-color: rgba(25, 118, 210, 0.35);
-  background: #ffffff;
+  border-color: var(--reference-input-focus-border);
+  background: var(--reference-input-focus-bg);
   outline: none;
 }
 
@@ -299,29 +360,85 @@ body {
   gap: 10px;
 }
 
-.reference-actions button {
+.reference-actions button,
+.reference-btn {
   border: 1px solid var(--reference-border);
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--reference-text);
-  background: #ffffff;
+  background: var(--reference-surface);
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
 }
 
 .reference-actions button:hover:not(:disabled),
-.reference-actions button:focus-visible:not(:disabled) {
-  border-color: rgba(25, 118, 210, 0.45);
+.reference-actions button:focus-visible:not(:disabled),
+.reference-btn:hover:not(:disabled),
+.reference-btn:focus-visible:not(:disabled) {
+  border-color: var(--reference-accent-ring);
   color: var(--reference-accent);
   outline: none;
 }
 
-.reference-actions button:disabled {
+.reference-btn.is-primary,
+.reference-actions button.is-primary {
+  border-color: transparent;
+  color: var(--reference-text-on-accent);
+  background: var(--reference-accent);
+}
+
+.reference-btn.is-primary:hover:not(:disabled),
+.reference-btn.is-primary:focus-visible:not(:disabled),
+.reference-actions button.is-primary:hover:not(:disabled),
+.reference-actions button.is-primary:focus-visible:not(:disabled) {
+  color: var(--reference-text-on-accent);
+  background: var(--reference-accent-hover);
+  border-color: transparent;
+}
+
+.reference-btn.is-danger,
+.reference-actions button.is-danger {
+  border-color: transparent;
+  color: var(--reference-danger);
+  background: var(--reference-danger-soft);
+}
+
+.reference-btn.is-danger:hover:not(:disabled),
+.reference-actions button.is-danger:hover:not(:disabled) {
+  border-color: var(--reference-danger);
+  color: var(--reference-danger);
+}
+
+.reference-actions button:disabled,
+.reference-btn:disabled {
   cursor: not-allowed;
-  color: #9ca3af;
+  opacity: 0.48;
+  color: var(--reference-disabled-text);
 }
 
 .reference-muted {
+  margin: 0;
   color: var(--reference-text-muted);
   font-size: 12px;
+  line-height: 1.5;
+}
+
+.reference-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--reference-text-muted);
+  background: var(--reference-surface-muted);
+  white-space: nowrap;
+}
+
+.reference-pill-accent {
+  color: var(--reference-accent);
+  background: var(--reference-accent-soft);
 }
 
 .reference-status-badge {
@@ -347,9 +464,467 @@ body {
   background: var(--reference-warning-soft);
 }
 
+/* 主题配色设置区 */
+
+.reference-theme-layout {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.reference-theme-sidebar {
+  display: grid;
+  gap: 10px;
+}
+
+.reference-theme-list {
+  display: grid;
+  gap: 6px;
+  max-height: 360px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.reference-theme-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--reference-border);
+  border-radius: 10px;
+  background: var(--reference-surface-muted);
+  color: var(--reference-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.reference-theme-item:hover:not(:disabled) {
+  border-color: var(--reference-accent-ring);
+}
+
+.reference-theme-item.is-active {
+  border-color: var(--reference-accent);
+  background: var(--reference-accent-soft);
+}
+
+.reference-theme-dots {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.reference-theme-dots span {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1px solid var(--reference-border-strong);
+}
+
+.reference-theme-dots span + span {
+  margin-left: -4px;
+}
+
+.reference-theme-item-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reference-theme-sidebar-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.reference-theme-editor {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.reference-theme-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.reference-theme-name-field {
+  flex: 1;
+  min-width: 180px;
+}
+
+.reference-theme-mode-group {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.reference-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 10px;
+}
+
+.reference-swatch-card {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--reference-border);
+  border-radius: 10px;
+  background: var(--reference-surface-muted);
+}
+
+.reference-swatch-preview {
+  position: relative;
+  display: block;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--reference-border-strong);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.reference-swatch-preview input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.reference-swatch-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reference-swatch-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--reference-text);
+}
+
+.reference-swatch-code {
+  font-family: var(--reference-font-mono);
+  font-size: 10px;
+  color: var(--reference-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 壁纸系统设置区与开关 */
+
+.reference-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--reference-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.reference-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.reference-switch-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--reference-surface-strong);
+  border: 1px solid var(--reference-border-strong);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.reference-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--reference-surface);
+  box-shadow: var(--reference-shadow-soft);
+  transition: transform 140ms ease;
+}
+
+.reference-switch input:checked + .reference-switch-track {
+  background: var(--reference-accent);
+  border-color: var(--reference-accent);
+}
+
+.reference-switch input:checked + .reference-switch-track::after {
+  transform: translateX(16px);
+  background: var(--reference-text-on-accent);
+}
+
+.reference-switch input:focus-visible + .reference-switch-track {
+  box-shadow: 0 0 0 3px var(--reference-accent-ring);
+}
+
+.reference-wallpaper-preview {
+  position: relative;
+  height: 148px;
+  border-radius: 12px;
+  border: 1px solid var(--reference-border);
+  overflow: hidden;
+  background: var(--reference-surface-muted);
+}
+
+.reference-wallpaper-preview-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.reference-wallpaper-preview-veil {
+  position: absolute;
+  inset: 0;
+}
+
+.reference-wallpaper-preview-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--reference-toast-text);
+  background: var(--reference-toast-bg);
+}
+
+.reference-wallpaper-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--reference-text-muted);
+  font-size: 12px;
+}
+
+.reference-wallpaper-grid {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.reference-wallpaper-card {
+  position: relative;
+  width: 126px;
+  height: 78px;
+  border-radius: 10px;
+  border: 2px solid var(--reference-border);
+  overflow: hidden;
+  background: var(--reference-surface-muted);
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.reference-wallpaper-card:hover {
+  border-color: var(--reference-accent-ring);
+}
+
+.reference-wallpaper-card.is-active {
+  border-color: var(--reference-accent);
+  box-shadow: 0 0 0 3px var(--reference-accent-soft);
+}
+
+.reference-wallpaper-card-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.reference-wallpaper-card-label {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--reference-toast-text);
+  background: var(--reference-toast-bg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reference-wallpaper-card-delete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--reference-toast-bg);
+  color: var(--reference-toast-text);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.reference-wallpaper-card-delete:hover {
+  background: var(--reference-danger);
+  color: var(--reference-close-hover-text);
+}
+
+.reference-surface-tuning-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+/* 模态对话框与壁纸取景编辑器 */
+
+.reference-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--reference-overlay-backdrop);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.reference-modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 18px 20px;
+  border: 1px solid var(--reference-border);
+  border-radius: 16px;
+  background: var(--reference-surface);
+  color: var(--reference-text);
+  box-shadow: var(--reference-shadow-strong);
+  display: grid;
+  gap: 12px;
+}
+
+.reference-modal-wide {
+  width: min(760px, 100%);
+}
+
+.reference-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reference-modal-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.reference-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.reference-json-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--reference-border);
+  border-radius: 10px;
+  background: var(--reference-code-bg);
+  color: var(--reference-code-text);
+  font-family: var(--reference-font-mono);
+  font-size: 12px;
+  resize: vertical;
+}
+
+.reference-json-textarea:focus {
+  outline: none;
+  border-color: var(--reference-input-focus-border);
+}
+
+.reference-wallpaper-editor-stage {
+  position: relative;
+  width: 100%;
+  max-height: 400px;
+  border-radius: 12px;
+  border: 1px solid var(--reference-border);
+  overflow: hidden;
+  background: var(--reference-surface-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.reference-wallpaper-editor-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.reference-wallpaper-editor-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  display: block;
+}
+
+.reference-wallpaper-editor-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.reference-wallpaper-editor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reference-wallpaper-readout {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 无轨道滑动条 */
+
 .trackless-slider {
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 
 .trackless-slider-header {
@@ -369,20 +944,25 @@ body {
   margin-left: auto;
   border: 1px solid var(--reference-border);
   border-radius: 999px;
-  padding: 4px 9px;
-  color: rgba(0, 0, 0, 0.72);
+  padding: 3px 9px;
+  color: var(--reference-control-text);
   font-size: 12px;
   font-weight: 800;
-  background: #ffffff;
+  background: var(--reference-surface);
 }
 
 .trackless-slider-field {
   position: relative;
-  height: 34px;
+  height: 30px;
   margin: 0 11px;
   cursor: pointer;
   touch-action: none;
   outline: none;
+}
+
+.trackless-slider-field[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .trackless-slider-field::before {
@@ -392,7 +972,7 @@ body {
 }
 
 .trackless-slider-field:focus-visible .trackless-slider-thumb {
-  box-shadow: 0 0 0 5px rgba(25, 118, 210, 0.16), 0 12px 30px rgba(17, 24, 39, 0.14);
+  box-shadow: 0 0 0 5px var(--reference-accent-soft), var(--reference-shadow-soft);
 }
 
 .trackless-slider-thumb {
@@ -400,10 +980,10 @@ body {
   top: 50%;
   width: 22px;
   height: 22px;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--reference-slider-thumb-border);
   border-radius: 999px;
   background: var(--reference-accent);
-  box-shadow: 0 10px 24px rgba(17, 24, 39, 0.16);
+  box-shadow: var(--reference-shadow-soft);
   transform: translate(-50%, -50%);
 }
 
@@ -412,8 +992,10 @@ body {
   position: absolute;
   inset: 6px;
   border-radius: inherit;
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--reference-slider-thumb-inner);
 }
+
+/* 悬浮 Toast 反馈 */
 
 @keyframes reference-toast-enter {
   from {
@@ -498,14 +1080,14 @@ body {
   min-height: 38px;
   max-width: min(560px, calc(100vw - 24px));
   padding: 8px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--reference-toast-border);
   border-radius: 22px;
-  background: rgba(24, 24, 27, 0.94);
-  color: #f8fafc;
+  background: var(--reference-toast-bg);
+  color: var(--reference-toast-text);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.45;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+  box-shadow: var(--reference-toast-shadow);
   backdrop-filter: blur(8px);
   pointer-events: none;
 }
@@ -516,13 +1098,13 @@ body {
 }
 
 .reference-toast-warning {
-  border-color: rgba(251, 191, 36, 0.34);
+  border-color: var(--reference-toast-warning-border);
 }
 
 .reference-toast-error {
-  border-color: rgba(254, 202, 202, 0.28);
-  background: rgba(153, 27, 27, 0.96);
-  color: #ffffff;
+  border-color: var(--reference-toast-error-border);
+  background: var(--reference-toast-error-bg);
+  color: var(--reference-toast-error-text);
 }
 
 .reference-toast-static {
@@ -550,20 +1132,20 @@ body {
 }
 
 .reference-toast-icon-info {
-  color: #93c5fd;
+  color: var(--reference-toast-info-icon);
 }
 
 .reference-toast-icon-success,
 .reference-toast-icon-progress {
-  color: #6ee7b7;
+  color: var(--reference-toast-success-icon);
 }
 
 .reference-toast-icon-warning {
-  color: #fcd34d;
+  color: var(--reference-toast-warning-icon);
 }
 
 .reference-toast-icon-error {
-  color: #fecaca;
+  color: var(--reference-toast-error-icon);
 }
 
 .reference-toast-ring {
@@ -576,7 +1158,7 @@ body {
 }
 
 .reference-toast-ring-track {
-  stroke: rgba(255, 255, 255, 0.22);
+  stroke: var(--reference-toast-ring-track);
 }
 
 .reference-toast-ring-fill {
@@ -595,7 +1177,7 @@ body {
   margin-left: 8px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  color: #6ee7b7;
+  color: var(--reference-toast-success-icon);
   font-weight: 700;
 }
 
@@ -617,18 +1199,18 @@ body {
   padding: 2px 10px;
   font-size: 12px;
   font-weight: 700;
-  color: #6ee7b7;
-  background: rgba(255, 255, 255, 0.12);
+  color: var(--reference-toast-action-text);
+  background: var(--reference-toast-action-bg);
 }
 
 .reference-toast-error .reference-toast-action {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.18);
+  color: var(--reference-toast-error-text);
+  background: var(--reference-toast-action-bg);
 }
 
 .reference-toast-action:hover,
 .reference-toast-action:focus-visible {
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--reference-toast-action-hover-bg);
   outline: none;
 }
 
@@ -636,21 +1218,23 @@ body {
   width: 24px;
   height: 24px;
   padding: 0;
-  color: rgba(248, 250, 252, 0.84);
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--reference-toast-close-text);
+  background: var(--reference-toast-close-bg);
 }
 
 .reference-toast-close:hover,
 .reference-toast-close:focus-visible {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.22);
+  color: var(--reference-toast-text);
+  background: var(--reference-toast-close-hover-bg);
   outline: none;
 }
 
 .reference-toast-action:focus-visible,
 .reference-toast-close:focus-visible {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 0 2px var(--reference-toast-focus-ring);
 }
+
+/* 全局无轨悬浮滚动条 */
 
 @keyframes reference-scrollbar-fade-a {
   0%,
@@ -777,7 +1361,7 @@ body {
   height: 156px;
   border: 1px solid var(--reference-border);
   border-radius: 10px;
-  background: #fafafa;
+  background: var(--reference-canvas);
 }
 
 .reference-scroll-demo-box {
@@ -786,7 +1370,7 @@ body {
 
 .reference-scroll-demo-box:focus-visible {
   outline: none;
-  border-color: rgba(25, 118, 210, 0.45);
+  border-color: var(--reference-input-focus-border);
 }
 
 .reference-scroll-demo-content {
@@ -800,7 +1384,7 @@ body {
   width: max-content;
   padding: 6px 10px;
   border-radius: 8px;
-  background: rgba(25, 118, 210, 0.08);
+  background: var(--reference-accent-soft);
   color: var(--reference-accent);
   font-size: 12px;
   font-weight: 600;
@@ -810,7 +1394,7 @@ body {
 .reference-scroll-demo-row {
   padding: 6px 8px;
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--reference-surface);
   font-size: 12px;
   color: var(--reference-text);
 }
@@ -827,10 +1411,14 @@ body {
 
 @media (max-width: 720px) {
   .reference-settings-page {
-    padding: calc(var(--reference-topbar-height) + 10px) 10px 10px;
+    padding: calc(var(--reference-topbar-height) + 10px) 10px 16px;
   }
 
   .reference-panel dl {
     grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .reference-theme-layout {
+    grid-template-columns: 1fr;
   }
 }

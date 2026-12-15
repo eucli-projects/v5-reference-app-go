@@ -242,7 +242,9 @@ function ensureSettingsOpen(session) {
   }
 }
 
-const SETTINGS_TABS = ['概览', '数据', '后台', '示例设置', '自绘组件']
+const SETTINGS_TABS = ['概览', '主题配色', '壁纸', '数据', '后台', '示例设置', '自绘组件']
+const THEME_PRESET_IDS = ['misty-blue', 'moss-green', 'parchment-scroll', 'sakura-night', 'midnight-slate']
+const WALLPAPER_PRESET_IDS = ['builtin-misty-peaks', 'builtin-aurora-ribbon', 'builtin-warm-paper']
 const VIEWPORTS = [
   [1280, 800],
   [1040, 740],
@@ -259,6 +261,8 @@ const ACTION_WEIGHTS = [
   { name: 'adjust_trackless_slider', weight: 3 },
   { name: 'trigger_toast_demo', weight: 2 },
   { name: 'scroll_overlay_demo', weight: 2 },
+  { name: 'switch_theme_preset', weight: 2 },
+  { name: 'switch_wallpaper_preset', weight: 2 },
   { name: 'resize_viewport', weight: 2 },
   { name: 'reload_and_verify', weight: 1 },
 ]
@@ -346,6 +350,33 @@ async function actionScrollOverlayDemo({ session, rng }) {
   return { targetTop, targetLeft, overlay: overlay.state }
 }
 
+async function actionSwitchThemePreset({ session, rng }) {
+  ensureSettingsOpen(session)
+  runPlaywrightJson(session, ['click', "button[role='tab']:has-text('主题配色')"])
+  const presetId = THEME_PRESET_IDS[Math.floor(rng() * THEME_PRESET_IDS.length)]
+  runPlaywrightJson(session, ['click', `[data-theme-preset='${presetId}']`])
+  const applied = await waitFor(`切换主题 ${presetId}`, async () => {
+    const current = evalInPage(session, `() => document.querySelector('main')?.getAttribute('data-theme-preset')`)
+    return { ok: current === presetId, current }
+  })
+  return { presetId: applied.current }
+}
+
+async function actionSwitchWallpaperPreset({ session, rng }) {
+  ensureSettingsOpen(session)
+  runPlaywrightJson(session, ['click', "button[role='tab']:has-text('壁纸')"])
+  const presetId = WALLPAPER_PRESET_IDS[Math.floor(rng() * WALLPAPER_PRESET_IDS.length)]
+  runPlaywrightJson(session, ['click', `[data-wallpaper-preset='${presetId}']`])
+  const applied = await waitFor(`切换壁纸 ${presetId}`, async () => {
+    const state = evalInPage(
+      session,
+      `() => ({ active: document.querySelector('main')?.getAttribute('data-wallpaper-active'), id: document.querySelector('[data-wallpaper-layer="true"]')?.getAttribute('data-wallpaper-id') })`,
+    )
+    return { ok: state?.active === 'true' && state?.id === presetId, state }
+  })
+  return applied.state
+}
+
 async function actionResizeViewport({ session, rng }) {
   const [width, height] = VIEWPORTS[Math.floor(rng() * VIEWPORTS.length)]
   runPlaywrightJson(session, ['resize', String(width), String(height)])
@@ -383,6 +414,8 @@ const ACTION_HANDLERS = {
   adjust_trackless_slider: actionAdjustTracklessSlider,
   trigger_toast_demo: actionTriggerToastDemo,
   scroll_overlay_demo: actionScrollOverlayDemo,
+  switch_theme_preset: actionSwitchThemePreset,
+  switch_wallpaper_preset: actionSwitchWallpaperPreset,
   resize_viewport: actionResizeViewport,
   reload_and_verify: actionReloadAndVerify,
 }
