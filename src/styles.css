@@ -276,6 +276,7 @@ body {
   border: 1px solid var(--reference-border);
   border-radius: 14px;
   background: var(--reference-surface);
+  box-shadow: var(--reference-card-shadow);
 }
 
 .reference-app[data-wallpaper-active="true"] .reference-panel {
@@ -385,7 +386,7 @@ body {
   font-weight: 600;
   line-height: 1.2;
   color: var(--reference-text);
-  background: var(--reference-surface);
+  background: var(--reference-surface-muted);
   transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -393,6 +394,7 @@ body {
 .reference-btn:hover:not(:disabled) {
   border-color: var(--reference-accent-ring);
   color: var(--reference-accent);
+  background: var(--reference-accent-soft);
   outline: none;
 }
 
@@ -400,6 +402,7 @@ body {
 .reference-btn:focus-visible:not(:disabled) {
   border-color: var(--reference-accent-ring);
   color: var(--reference-accent);
+  background: var(--reference-accent-soft);
   box-shadow: 0 0 0 3px var(--reference-accent-soft);
   outline: none;
 }
@@ -566,6 +569,7 @@ body {
   height: 14px;
   border-radius: 999px;
   border: 1px solid var(--reference-border-strong);
+  box-shadow: var(--reference-card-shadow);
 }
 
 .reference-theme-dots span + span {
