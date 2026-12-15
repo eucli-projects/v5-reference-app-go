@@ -243,7 +243,18 @@ function ensureSettingsOpen(session) {
 }
 
 const SETTINGS_TABS = ['概览', '主题配色', '壁纸', '数据', '后台', '示例设置', '自绘组件']
-const THEME_PRESET_IDS = ['misty-blue', 'moss-green', 'parchment-scroll', 'sakura-night', 'midnight-slate']
+const THEME_PRESET_IDS = [
+  'misty-blue',
+  'catppuccin-latte',
+  'rose-pine-dawn',
+  'solarized-paper',
+  'moss-green',
+  'sakura-night',
+  'nord-night',
+  'catppuccin-mocha',
+  'dracula-neon',
+  'kanagawa-wave',
+]
 const WALLPAPER_PRESET_IDS = ['builtin-misty-peaks', 'builtin-aurora-ribbon', 'builtin-warm-paper']
 const VIEWPORTS = [
   [1280, 800],

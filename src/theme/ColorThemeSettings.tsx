@@ -195,6 +195,7 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
                     <span className="reference-theme-dots" aria-hidden="true">
                       <span style={{ background: preset.baseColors.background }} />
                       <span style={{ background: preset.baseColors.primary }} />
+                      <span style={{ background: preset.baseColors.secondary }} />
                     </span>
                     <span className="reference-theme-item-name">{preset.name}</span>
                     {presetDirty ? (
