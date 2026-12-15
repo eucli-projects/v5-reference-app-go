@@ -217,6 +217,13 @@ body {
   background: var(--reference-toolbar-bg);
 }
 
+.reference-app[data-wallpaper-active="true"] .reference-settings-toolbar {
+  border: 1px solid var(--reference-border);
+  background: color-mix(in srgb, var(--reference-surface) 80%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
 .reference-settings-tabs {
   min-height: 40px;
   display: flex;
@@ -318,6 +325,7 @@ body {
 .reference-panel pre {
   margin: 12px 0 0;
   padding: 12px 14px;
+  border: 1px solid var(--reference-border);
   border-radius: 10px;
   background: var(--reference-code-bg);
   color: var(--reference-code-text);
@@ -340,16 +348,19 @@ body {
 
 .reference-field input {
   width: 100%;
-  border: 1px solid transparent;
+  height: 36px;
+  border: 1px solid var(--reference-border);
   border-radius: 8px;
-  padding: 9px 12px;
+  padding: 0 12px;
   color: var(--reference-text);
   background: var(--reference-input-bg);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .reference-field input:focus {
   border-color: var(--reference-input-focus-border);
   background: var(--reference-input-focus-bg);
+  box-shadow: 0 0 0 3px var(--reference-accent-soft);
   outline: none;
 }
 
@@ -362,22 +373,34 @@ body {
 
 .reference-actions button,
 .reference-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
   border: 1px solid var(--reference-border);
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 5px 14px;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--reference-text);
   background: var(--reference-surface);
-  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .reference-actions button:hover:not(:disabled),
+.reference-btn:hover:not(:disabled) {
+  border-color: var(--reference-accent-ring);
+  color: var(--reference-accent);
+  outline: none;
+}
+
 .reference-actions button:focus-visible:not(:disabled),
-.reference-btn:hover:not(:disabled),
 .reference-btn:focus-visible:not(:disabled) {
   border-color: var(--reference-accent-ring);
   color: var(--reference-accent);
+  box-shadow: 0 0 0 3px var(--reference-accent-soft);
   outline: none;
 }
 
@@ -417,11 +440,33 @@ body {
   color: var(--reference-disabled-text);
 }
 
+.reference-actions button.is-primary:disabled,
+.reference-btn.is-primary:disabled {
+  color: var(--reference-text-on-accent);
+}
+
 .reference-muted {
   margin: 0;
   color: var(--reference-text-muted);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+.reference-muted code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--reference-surface-muted);
+  color: var(--reference-text);
+  font-family: var(--reference-font-mono);
+  font-size: 11px;
+}
+
+.reference-footnote {
+  margin-top: 10px;
+}
+
+.reference-demo-body {
+  margin-top: 14px;
 }
 
 .reference-pill {
@@ -560,9 +605,44 @@ body {
   min-width: 180px;
 }
 
-.reference-theme-mode-group {
+.reference-segmented {
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--reference-border);
+  border-radius: 10px;
+  background: var(--reference-surface-muted);
   display: inline-flex;
-  gap: 6px;
+  align-items: center;
+  gap: 2px;
+}
+
+.reference-segmented-btn {
+  appearance: none;
+  border: 0;
+  height: 100%;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--reference-text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.reference-segmented-btn:hover:not(:disabled):not(.is-active) {
+  color: var(--reference-text);
+  background: var(--reference-hover-bg);
+}
+
+.reference-segmented-btn.is-active {
+  color: var(--reference-text-on-accent);
+  background: var(--reference-accent);
+}
+
+.reference-segmented-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--reference-accent-ring);
 }
 
 .reference-swatch-grid {
@@ -583,11 +663,26 @@ body {
 .reference-swatch-preview {
   position: relative;
   display: block;
-  height: 40px;
-  border-radius: 8px;
+  height: 38px;
+  border-radius: 7px;
   border: 1px solid var(--reference-border-strong);
   cursor: pointer;
   overflow: hidden;
+  background-color: var(--reference-surface);
+  background-image:
+    linear-gradient(45deg, var(--reference-surface-strong) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--reference-surface-strong) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--reference-surface-strong) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--reference-surface-strong) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+.reference-swatch-fill {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
 }
 
 .reference-swatch-preview input[type="color"] {
@@ -618,6 +713,13 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.reference-theme-border-alpha {
+  padding: 10px 12px;
+  border: 1px solid var(--reference-border);
+  border-radius: 10px;
+  background: var(--reference-surface-muted);
 }
 
 /* 壁纸系统设置区与开关 */
@@ -711,6 +813,8 @@ body {
   font-weight: 700;
   color: var(--reference-toast-text);
   background: var(--reference-toast-bg);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .reference-wallpaper-empty {
@@ -789,8 +893,14 @@ body {
   background: var(--reference-toast-bg);
   color: var(--reference-toast-text);
   cursor: pointer;
-  font-size: 13px;
-  line-height: 1;
+  opacity: 0;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.reference-wallpaper-card:hover .reference-wallpaper-card-delete,
+.reference-wallpaper-card:focus-within .reference-wallpaper-card-delete,
+.reference-wallpaper-card-delete:focus-visible {
+  opacity: 1;
 }
 
 .reference-wallpaper-card-delete:hover {
@@ -802,10 +912,10 @@ body {
   margin-top: 14px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
+  gap: 16px 20px;
 }
 
-/* 模态对话框与壁纸取景编辑器 */
+/* 模态对话框（三段式固定头尾）与壁纸取景编辑器 */
 
 .reference-modal-backdrop {
   position: fixed;
@@ -813,7 +923,7 @@ body {
   z-index: 50;
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: 16px;
   background: var(--reference-overlay-backdrop);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -821,16 +931,19 @@ body {
 
 .reference-modal {
   width: min(560px, 100%);
-  max-height: calc(100vh - 40px);
-  overflow: auto;
-  padding: 18px 20px;
+  max-height: calc(100vh - 32px);
   border: 1px solid var(--reference-border);
   border-radius: 16px;
   background: var(--reference-surface);
   color: var(--reference-text);
   box-shadow: var(--reference-shadow-strong);
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.reference-modal:focus {
+  outline: none;
 }
 
 .reference-modal-wide {
@@ -838,28 +951,46 @@ body {
 }
 
 .reference-modal-head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--reference-border);
 }
 
 .reference-modal-head h3 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 900;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.reference-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .reference-modal-actions {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--reference-border);
+  background: var(--reference-surface);
 }
 
 .reference-json-textarea {
   width: 100%;
+  min-height: 160px;
   padding: 10px 12px;
   border: 1px solid var(--reference-border);
   border-radius: 10px;
@@ -875,14 +1006,30 @@ body {
   border-color: var(--reference-input-focus-border);
 }
 
-.reference-wallpaper-editor-stage {
+.reference-wallpaper-editor-stage-wrap {
   position: relative;
+  flex: 0 0 auto;
   width: 100%;
-  max-height: 400px;
+  height: clamp(140px, calc(100vh - 270px), 360px);
+  padding: 6px;
+  container-type: size;
+  display: grid;
+  place-items: center;
   border-radius: 12px;
   border: 1px solid var(--reference-border);
-  overflow: hidden;
   background: var(--reference-surface-muted);
+  overflow: hidden;
+}
+
+.reference-wallpaper-editor-stage {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--wp-aspect, 1.6)));
+  height: min(100cqh, calc(100cqw / var(--wp-aspect, 1.6)));
+  border-radius: 8px;
+  border: 1px solid var(--reference-border-strong);
+  overflow: hidden;
+  background: var(--reference-canvas);
+  box-shadow: var(--reference-shadow-soft);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -903,96 +1050,126 @@ body {
   display: block;
 }
 
-.reference-wallpaper-editor-controls {
-  display: grid;
-  gap: 10px;
+.reference-wallpaper-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
 }
 
 .reference-wallpaper-editor-buttons {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .reference-wallpaper-readout {
-  margin-left: auto;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* 无轨道滑动条 */
+/* 自绘数值滑动条（带凹槽底轨与主题色填充） */
 
-.trackless-slider {
+.range-slider {
   display: grid;
+  gap: 8px;
+}
+
+.range-slider.is-compact {
+  gap: 6px;
+}
+
+.range-slider-header {
+  display: flex;
+  align-items: center;
   gap: 10px;
 }
 
-.trackless-slider-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.trackless-slider-label {
+.range-slider-label {
   min-width: 0;
   color: var(--reference-text);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
-.trackless-slider-value {
+.range-slider.is-compact .range-slider-label {
+  font-size: 12px;
+}
+
+.range-slider-value {
   margin-left: auto;
   border: 1px solid var(--reference-border);
   border-radius: 999px;
-  padding: 3px 9px;
+  padding: 2px 9px;
   color: var(--reference-control-text);
   font-size: 12px;
-  font-weight: 800;
-  background: var(--reference-surface);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--reference-surface-muted);
 }
 
-.trackless-slider-field {
+.range-slider-field {
   position: relative;
-  height: 30px;
-  margin: 0 11px;
+  height: 24px;
+  margin: 0 9px;
+  display: flex;
+  align-items: center;
   cursor: pointer;
   touch-action: none;
   outline: none;
 }
 
-.trackless-slider-field[aria-disabled="true"] {
+.range-slider-field[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.45;
 }
 
-.trackless-slider-field::before {
+.range-slider-field::before {
   content: "";
   position: absolute;
-  inset: 0 -11px;
+  inset: 0 -9px;
 }
 
-.trackless-slider-field:focus-visible .trackless-slider-thumb {
-  box-shadow: 0 0 0 5px var(--reference-accent-soft), var(--reference-shadow-soft);
+.range-slider-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--reference-slider-track);
+  overflow: hidden;
 }
 
-.trackless-slider-thumb {
+.range-slider-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: var(--reference-accent);
+}
+
+.range-slider-thumb {
   position: absolute;
   top: 50%;
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--reference-slider-thumb-border);
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid var(--reference-accent);
   border-radius: 999px;
-  background: var(--reference-accent);
+  background: var(--reference-slider-thumb-border);
   box-shadow: var(--reference-shadow-soft);
   transform: translate(-50%, -50%);
+  transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
-.trackless-slider-thumb::after {
-  content: "";
-  position: absolute;
-  inset: 6px;
-  border-radius: inherit;
-  background: var(--reference-slider-thumb-inner);
+.range-slider-field:hover:not([aria-disabled="true"]) .range-slider-thumb {
+  transform: translate(-50%, -50%) scale(1.08);
+  box-shadow: 0 0 0 4px var(--reference-accent-soft), var(--reference-shadow-soft);
+}
+
+.range-slider-field:focus-visible .range-slider-thumb {
+  box-shadow: 0 0 0 5px var(--reference-accent-ring), var(--reference-shadow-soft);
 }
 
 /* 悬浮 Toast 反馈 */

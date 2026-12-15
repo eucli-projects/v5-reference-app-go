@@ -183,6 +183,12 @@ const SCROLLBAR_STATE_EXPRESSION = `() => { const page = document.querySelector(
 
 const APPEARANCE_STATE_EXPRESSION = `() => { const main = document.querySelector('main[data-backend-phase]'); const wpLayer = document.querySelector('[data-wallpaper-layer="true"]'); const wpImg = wpLayer ? wpLayer.querySelector('img') : null; const readout = document.querySelector('[data-wallpaper-readout="true"]'); const rootStyle = getComputedStyle(document.documentElement); return { themePreset: main ? main.getAttribute('data-theme-preset') : null, themeMode: main ? main.getAttribute('data-theme-mode') : null, accent: rootStyle.getPropertyValue('--reference-accent').trim(), canvas: rootStyle.getPropertyValue('--reference-canvas').trim(), wallpaperActive: main ? main.getAttribute('data-wallpaper-active') : null, wallpaperId: wpLayer ? wpLayer.getAttribute('data-wallpaper-id') : null, wallpaperTransform: wpImg ? wpImg.style.transform : null, editorOpen: !!document.querySelector('[data-wallpaper-editor="true"]'), readout: readout ? (readout.textContent || '').trim() : null }; }`
 
+const SLIDER_TRACK_EXPRESSION = `() => { const slider = document.querySelector('[role="slider"]'); const track = slider ? slider.querySelector('[data-slider-track="true"]') : null; const fill = slider ? slider.querySelector('[data-slider-fill="true"]') : null; const probe = document.createElement('span'); probe.style.color = 'var(--reference-accent)'; document.body.appendChild(probe); const expectedAccent = getComputedStyle(probe).color; probe.remove(); const tr = track ? track.getBoundingClientRect() : null; const fr = fill ? fill.getBoundingClientRect() : null; return { hasSlider: !!slider, expectedAccent, track: tr ? { width: Math.round(tr.width), height: Math.round(tr.height), bg: getComputedStyle(track).backgroundColor } : null, fill: fr ? { width: Math.round(fr.width), height: Math.round(fr.height), bg: getComputedStyle(fill).backgroundColor } : null }; }`
+
+const THEME_SWATCH_ALIGN_EXPRESSION = `() => { const cards = Array.from(document.querySelectorAll('.reference-swatch-card')); const heights = cards.map(c => Math.round(c.getBoundingClientRect().height)); return { count: cards.length, minHeight: heights.length ? Math.min(...heights) : 0, maxHeight: heights.length ? Math.max(...heights) : 0 }; }`
+
+const WALLPAPER_EDITOR_LAYOUT_EXPRESSION = `() => { const editor = document.querySelector('[data-wallpaper-editor="true"]'); if (!editor) return null; const body = editor.querySelector('.reference-modal-body'); const stage = editor.querySelector('[data-wallpaper-editor-stage="true"]'); const byText = (label) => Array.from(editor.querySelectorAll('button')).find(b => (b.textContent || '').trim() === label); const rectOf = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), height: Math.round(r.height) }; }; return { viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, sliderCount: editor.querySelectorAll('[role="slider"]').length, bodyOverflowY: body ? Math.max(0, body.scrollHeight - body.clientHeight) : null, stage: rectOf(stage), zoomOut: rectOf(byText('缩小')), zoomIn: rectOf(byText('放大')), reset: rectOf(byText('重置视角')), cancel: rectOf(byText('取消')), save: rectOf(byText('保存取景')) }; }`
+
 function writeJson(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
 }
@@ -328,6 +334,16 @@ async function runInner() {
     report.checks.toastAutoDismiss = true
 
     runPlaywrightJson(session, ['click', "button[role='tab']:has-text('自绘组件')"])
+    const sliderTrackState = evalInPage(session, SLIDER_TRACK_EXPRESSION)
+    report.details.sliderTrack = sliderTrackState
+    report.checks.sliderHasVisibleTrack =
+      sliderTrackState?.hasSlider === true &&
+      (sliderTrackState?.track?.width ?? 0) >= 100 &&
+      (sliderTrackState?.track?.height ?? 0) >= 4 &&
+      (sliderTrackState?.fill?.width ?? 0) > 10 &&
+      (sliderTrackState?.fill?.height ?? 0) >= 4 &&
+      sliderTrackState?.fill?.bg === sliderTrackState?.expectedAccent
+    runPlaywrightJson(session, ['screenshot', '--filename', 'ui-light-components.png'])
     const beforeProgress = evalInPage(session, LAYOUT_AND_TOAST_EXPRESSION)
     runPlaywrightJson(session, ['click', "button:has-text('开始进度（1/3）')"])
     const step1 = await waitFor('进度 Toast 1/3', async () => {
@@ -425,6 +441,11 @@ async function runInner() {
       scrollBefore.managedThumbY?.backgroundColor === scrollBefore.expectedAccent
 
     runPlaywrightJson(session, ['click', "button[role='tab']:has-text('主题配色')"])
+    const swatchAlign = evalInPage(session, THEME_SWATCH_ALIGN_EXPRESSION)
+    report.details.themeSwatchAlign = swatchAlign
+    report.checks.themeSwatchesUniformHeight =
+      swatchAlign?.count >= 10 &&
+      swatchAlign.maxHeight - swatchAlign.minHeight <= 2
     const themeBefore = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
     runPlaywrightJson(session, ['click', "[data-theme-preset='sakura-night']"])
     const themeSwitched = await waitFor('切换深色主题预设生效', async () => {
@@ -435,6 +456,7 @@ async function runInner() {
         state?.accent !== themeBefore.accent
       return { ok, state }
     })
+    runPlaywrightJson(session, ['screenshot', '--filename', 'ui-light-theme.png'])
     report.checks.themePresetSwitch = true
 
     runPlaywrightJson(session, ['click', "button[role='tab']:has-text('壁纸')"])
@@ -445,6 +467,9 @@ async function runInner() {
         state?.wallpaperActive === 'true' && state?.wallpaperId === 'builtin-aurora-ribbon'
       return { ok, state }
     })
+    runPlaywrightJson(session, ['screenshot', '--filename', 'ui-light-wallpaper.png'])
+    // 在紧凑窗口尺寸（760x515）下验收壁纸取景弹窗：无多余滑杆，且缩放按钮与保存按钮完全在视口内
+    runPlaywrightJson(session, ['resize', '760', '515'])
     runPlaywrightJson(session, ['click', "button:has-text('调整取景')"])
     await waitFor('壁纸取景弹窗打开', async () => {
       const state = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
@@ -456,6 +481,32 @@ async function runInner() {
       const state = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
       return { ok: Boolean(state?.readout && !state.readout.includes('1.00×')), state }
     })
+    const compactEditorLayout = evalInPage(session, WALLPAPER_EDITOR_LAYOUT_EXPRESSION)
+    const inViewport = (rect) =>
+      Boolean(
+        rect &&
+          rect.width > 0 &&
+          rect.height > 0 &&
+          rect.top >= 0 &&
+          rect.bottom <= compactEditorLayout.viewportHeight &&
+          rect.left >= 0 &&
+          rect.right <= compactEditorLayout.viewportWidth,
+      )
+    report.details.compactEditorLayout = compactEditorLayout
+    report.checks.wallpaperEditorCompactViewportClean =
+      Boolean(compactEditorLayout) &&
+      compactEditorLayout.sliderCount === 0 &&
+      compactEditorLayout.bodyOverflowY <= 2 &&
+      inViewport(compactEditorLayout.stage) &&
+      compactEditorLayout.stage.height >= 120 &&
+      inViewport(compactEditorLayout.zoomOut) &&
+      inViewport(compactEditorLayout.zoomIn) &&
+      inViewport(compactEditorLayout.reset) &&
+      inViewport(compactEditorLayout.cancel) &&
+      inViewport(compactEditorLayout.save) &&
+      compactEditorLayout.stage.bottom <= compactEditorLayout.zoomIn.top + 1 &&
+      compactEditorLayout.zoomIn.bottom <= compactEditorLayout.save.top + 1
+    runPlaywrightJson(session, ['screenshot', '--filename', 'ui-light-wallpaper-editor-compact.png'])
     runPlaywrightJson(session, ['click', "[data-wallpaper-editor='true'] button:has-text('保存取景')"])
     const wpSaved = await waitFor('壁纸取景保存并关闭弹窗', async () => {
       const state = evalInPage(session, APPEARANCE_STATE_EXPRESSION)
@@ -464,6 +515,7 @@ async function runInner() {
         Boolean(state?.wallpaperTransform && !state.wallpaperTransform.includes('scale(1.05)'))
       return { ok, state }
     })
+    runPlaywrightJson(session, ['resize', '1280', '800'])
     report.details.appearance = {
       themeBefore,
       themeSwitched: themeSwitched.state,

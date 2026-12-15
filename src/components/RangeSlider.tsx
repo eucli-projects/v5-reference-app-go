@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-type TracklessSliderProps = {
+type RangeSliderProps = {
   label: string
   value: number
   min: number
@@ -10,6 +10,7 @@ type TracklessSliderProps = {
   onCommit?: (value: number) => void
   formatValue?: (value: number) => string
   disabled?: boolean
+  compact?: boolean
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -31,14 +32,28 @@ export function snapValue(value: number, min: number, max: number, step: number)
   return Number(clamp(next, min, max).toFixed(decimalPlaces(step)))
 }
 
-export function TracklessSlider(props: TracklessSliderProps) {
-  const { label, value, min, max, step, onChange, onCommit, formatValue = String, disabled = false } = props
+// 零依赖自绘数值滑动条：带清晰的凹槽底轨、主题色进度填充与可拖动游标；
+// 仅内容滚动条采用隐形无轨设计，所有数值调节均使用本组件以提供明确的范围与进度反馈。
+export function RangeSlider(props: RangeSliderProps) {
+  const {
+    label,
+    value,
+    min,
+    max,
+    step,
+    onChange,
+    onCommit,
+    formatValue = String,
+    disabled = false,
+    compact = false,
+  } = props
   const sliderRef = React.useRef<HTMLDivElement | null>(null)
   const activePointerIdRef = React.useRef<number | null>(null)
   const lastValueRef = React.useRef<number>(snapValue(value, min, max, step))
   const safeValue = snapValue(value, min, max, step)
   lastValueRef.current = safeValue
   const ratio = max === min ? 0 : (safeValue - min) / (max - min)
+  const percent = `${ratio * 100}%`
   const displayValue = formatValue(safeValue)
 
   const updateFromClientX = React.useCallback((clientX: number) => {
@@ -54,7 +69,11 @@ export function TracklessSlider(props: TracklessSliderProps) {
   const onPointerDown = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (disabled || event.button !== 0) return
     activePointerIdRef.current = event.pointerId
-    event.currentTarget.setPointerCapture(event.pointerId)
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // 某些自动化环境不支持 pointer capture
+    }
     updateFromClientX(event.clientX)
   }, [disabled, updateFromClientX])
 
@@ -66,8 +85,12 @@ export function TracklessSlider(props: TracklessSliderProps) {
   const onPointerEnd = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (activePointerIdRef.current !== event.pointerId) return
     activePointerIdRef.current = null
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      }
+    } catch {
+      // 忽略释放失败
     }
     onCommit?.(lastValueRef.current)
   }, [onCommit])
@@ -117,15 +140,15 @@ export function TracklessSlider(props: TracklessSliderProps) {
   }, [disabled, max, min, onChange, onCommit, setByDelta, step])
 
   return (
-    <div className="trackless-slider">
-      <div className="trackless-slider-header">
-        <span className="trackless-slider-label">{label}</span>
-        <output className="trackless-slider-value" aria-live="polite">{displayValue}</output>
+    <div className={`range-slider${compact ? ' is-compact' : ''}`}>
+      <div className="range-slider-header">
+        <span className="range-slider-label">{label}</span>
+        <output className="range-slider-value" aria-live="polite">{displayValue}</output>
       </div>
 
       <div
         ref={sliderRef}
-        className="trackless-slider-field"
+        className="range-slider-field"
         role="slider"
         tabIndex={disabled ? -1 : 0}
         aria-label={label}
@@ -140,7 +163,10 @@ export function TracklessSlider(props: TracklessSliderProps) {
         onPointerCancel={onPointerEnd}
         onKeyDown={onKeyDown}
       >
-        <div className="trackless-slider-thumb" style={{ left: `${ratio * 100}%` }} aria-hidden="true" />
+        <div className="range-slider-track" data-slider-track="true" aria-hidden="true">
+          <div className="range-slider-fill" data-slider-fill="true" style={{ width: percent }} />
+        </div>
+        <div className="range-slider-thumb" style={{ left: percent }} aria-hidden="true" />
       </div>
     </div>
   )
