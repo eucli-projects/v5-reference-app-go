@@ -28,8 +28,26 @@ describe('集中式多预设颜色系统', () => {
     expect(hardcoded).toEqual([])
   })
 
-  it('全部内置预设通过校验且正文与代码块均满足 WCAG AA 对比度', () => {
-    expect(COLOR_THEME_BUILTIN_PRESETS.length).toBeGreaterThanOrEqual(5)
+  it('全部内置预设（含吸收的剪贴板经典配色）标识唯一且正文与代码块均满足 WCAG AA 对比度', () => {
+    expect(COLOR_THEME_BUILTIN_PRESETS.length).toBeGreaterThanOrEqual(17)
+    const ids = new Set(COLOR_THEME_BUILTIN_PRESETS.map(item => item.id))
+    const names = new Set(COLOR_THEME_BUILTIN_PRESETS.map(item => item.name))
+    expect(ids.size).toBe(COLOR_THEME_BUILTIN_PRESETS.length)
+    expect(names.size).toBe(COLOR_THEME_BUILTIN_PRESETS.length)
+    for (const expectedId of [
+      'catppuccin-latte',
+      'rose-pine-dawn',
+      'solarized-paper',
+      'radix-graphite',
+      'nord-night',
+      'catppuccin-mocha',
+      'everforest-moss',
+      'gruvbox-ember',
+      'dracula-neon',
+      'kanagawa-wave',
+    ]) {
+      expect(ids.has(expectedId)).toBe(true)
+    }
     for (const preset of COLOR_THEME_BUILTIN_PRESETS) {
       const normalized = normalizeColorThemePreset(preset, preset.id)
       const tokens = deriveThemeTokens(normalized.baseColors, normalized.mode)
