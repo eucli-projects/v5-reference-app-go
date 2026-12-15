@@ -4,7 +4,7 @@
 // 外层：编译（或复用）最新 Go 侧车，交给 eucli-inst 在临时租约内拉起开发桥接，
 // 结束后核验零污染、租约回收与留证文件。
 // 内层（--inner）：以确定性 Mulberry32 伪随机序列驱动无头 playwright-cli 连续执行
-// 壳级通用交互（切换设置页、遍历设置标签、操作无轨道滑块、保存示例设置、调整视口、刷新页面），
+// 壳级通用交互（切换设置页、遍历设置标签、操作数值滑块、保存示例设置、调整视口、刷新页面），
 // 每一步校验硬不变量；失败时保留故障截图、完整动作轨迹与可复现命令。
 //
 // 纯 Node ESM、零第三方依赖；所有等待均为带上限的条件轮询，不使用盲目 sleep。
@@ -258,7 +258,7 @@ const ACTION_WEIGHTS = [
   { name: 'toggle_settings_page', weight: 2 },
   { name: 'switch_settings_tab', weight: 4 },
   { name: 'save_example_message', weight: 3 },
-  { name: 'adjust_trackless_slider', weight: 3 },
+  { name: 'adjust_range_slider', weight: 3 },
   { name: 'trigger_toast_demo', weight: 2 },
   { name: 'scroll_overlay_demo', weight: 2 },
   { name: 'switch_theme_preset', weight: 2 },
@@ -298,7 +298,7 @@ async function actionSaveExampleMessage({ session, step, state }) {
   return { message }
 }
 
-async function actionAdjustTracklessSlider({ session, rng }) {
+async function actionAdjustRangeSlider({ session, rng }) {
   ensureSettingsOpen(session)
   runPlaywrightJson(session, ['click', "button[role='tab']:has-text('自绘组件')"])
   runPlaywrightJson(session, ['click', "[role='slider']"])
@@ -411,7 +411,7 @@ const ACTION_HANDLERS = {
   toggle_settings_page: actionToggleSettingsPage,
   switch_settings_tab: actionSwitchSettingsTab,
   save_example_message: actionSaveExampleMessage,
-  adjust_trackless_slider: actionAdjustTracklessSlider,
+  adjust_range_slider: actionAdjustRangeSlider,
   trigger_toast_demo: actionTriggerToastDemo,
   scroll_overlay_demo: actionScrollOverlayDemo,
   switch_theme_preset: actionSwitchThemePreset,

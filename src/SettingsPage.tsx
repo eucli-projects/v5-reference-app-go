@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { SettingsTabs, type SettingsTabItem } from './components/SettingsTabs'
-import { TracklessSlider } from './components/TracklessSlider'
+import { RangeSlider } from './components/RangeSlider'
 import { useToast } from './feedback'
 import { ScrollArea } from './scrollbar'
 import {
@@ -215,9 +215,9 @@ export function SettingsPage(props: SettingsPageProps) {
               <input value={message} onChange={event => onMessageChange(event.target.value)} />
             </label>
             <div className="reference-actions">
-              <button type="button" onClick={onSaveSettings} disabled={!client || busy}>保存设置</button>
+              <button type="button" className="is-primary" onClick={onSaveSettings} disabled={!client || busy}>保存设置</button>
             </div>
-            <p className="reference-muted">最后保存：{settings?.updatedAt || '尚未保存'}</p>
+            <p className="reference-muted reference-footnote">最后保存：{settings?.updatedAt || '尚未保存'}</p>
           </article>
         </div>
       ))}
@@ -225,17 +225,21 @@ export function SettingsPage(props: SettingsPageProps) {
       {renderPanel('components', (
         <div className="reference-settings-stack">
           <article className="reference-panel">
-            <h2>自绘组件</h2>
-            <p className="reference-muted">无轨道滑动条：只绘制可拖动游标，不绘制传统轨道。</p>
-            <TracklessSlider
-              label="示范强度"
-              min={0}
-              max={100}
-              step={1}
-              value={sliderDemoValue}
-              onChange={setSliderDemoValue}
-              formatValue={value => `${value}%`}
-            />
+            <h2>数值滑动条</h2>
+            <p className="reference-muted">
+              带凹槽底轨与主题色填充的零依赖自绘滑动条，支持指针拖拽与方向键 / PageUp / PageDown / Home / End 键盘微调（仅内容区滚动条采用隐形无轨设计）。
+            </p>
+            <div className="reference-demo-body">
+              <RangeSlider
+                label="示范强度"
+                min={0}
+                max={100}
+                step={1}
+                value={sliderDemoValue}
+                onChange={setSliderDemoValue}
+                formatValue={value => `${value}%`}
+              />
+            </div>
           </article>
 
           <article className="reference-panel">

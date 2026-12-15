@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
-import { TracklessSlider } from '../components/TracklessSlider'
+import { IconClose } from '../components/Icons'
+import { RangeSlider } from '../components/RangeSlider'
 import { useToast } from '../feedback'
 import { formatCssColor, formatHexColor, parseCssColor } from './colorMath'
 import {
@@ -20,7 +21,6 @@ import {
   BASE_COLOR_KEYS,
   BASE_COLOR_LABELS,
   BUILTIN_COLOR_THEME_IDS,
-  type BaseColors,
   type ColorThemeMode,
   type ColorThemePreset,
 } from './presets'
@@ -157,6 +157,9 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
 
   if (!selected) return null
 
+  const parsedBorder = parseCssColor(selected.baseColors.border)
+  const borderAlphaPercent = parsedBorder ? Math.round(parsedBorder.a * 100) : 100
+
   return (
     <div className="reference-settings-stack">
       <article className="reference-panel">
@@ -237,18 +240,21 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
                 />
               </label>
 
-              <div className="reference-theme-mode-group" role="group" aria-label="明暗模式">
-                {(['light', 'dark'] as ColorThemeMode[]).map(mode => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`reference-btn${selected.mode === mode ? ' is-primary' : ''}`}
-                    disabled={busy}
-                    onClick={() => updateSelected(item => ({ ...item, mode }))}
-                  >
-                    {mode === 'light' ? '浅色' : '深色'}
-                  </button>
-                ))}
+              <div className="reference-field">
+                <span>明暗模式</span>
+                <div className="reference-segmented" role="group" aria-label="明暗模式">
+                  {(['light', 'dark'] as ColorThemeMode[]).map(mode => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={`reference-segmented-btn${selected.mode === mode ? ' is-active' : ''}`}
+                      disabled={busy}
+                      onClick={() => updateSelected(item => ({ ...item, mode }))}
+                    >
+                      {mode === 'light' ? '浅色' : '深色'}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -260,7 +266,6 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
               {BASE_COLOR_KEYS.map(key => (
                 <ThemeColorSwatch
                   key={`${selected.id}:${key}`}
-                  colorKey={key}
                   label={BASE_COLOR_LABELS[key]}
                   value={selected.baseColors[key]}
                   disabled={busy}
@@ -273,6 +278,30 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
                 />
               ))}
             </div>
+
+            {parsedBorder ? (
+              <div className="reference-theme-border-alpha">
+                <RangeSlider
+                  label="边框透明度"
+                  min={4}
+                  max={100}
+                  step={2}
+                  value={borderAlphaPercent}
+                  disabled={busy}
+                  compact
+                  formatValue={v => `${v}%`}
+                  onChange={nextAlpha =>
+                    updateSelected(item => ({
+                      ...item,
+                      baseColors: {
+                        ...item.baseColors,
+                        border: formatCssColor({ ...parsedBorder, a: nextAlpha / 100 }),
+                      },
+                    }))
+                  }
+                />
+              </div>
+            ) : null}
 
             <div className="reference-actions">
               <button
@@ -303,85 +332,110 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
         </div>
       </article>
 
-      {importOpen && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              className="reference-modal-backdrop"
-              role="presentation"
-              onClick={() => setImportOpen(false)}
-              onKeyDown={event => {
-                if (event.key === 'Escape') setImportOpen(false)
-              }}
-            >
-              <div
-                className="reference-modal"
-                role="dialog"
-                aria-modal="true"
-                aria-label="导入或导出配色 JSON"
-                onClick={event => event.stopPropagation()}
-              >
-                <div className="reference-modal-head">
-                  <h3>导入 / 导出配色 JSON</h3>
-                  <button
-                    type="button"
-                    className="reference-icon-button"
-                    aria-label="关闭对话框"
-                    onClick={() => setImportOpen(false)}
-                  >
-                    ×
-                  </button>
-                </div>
-                <p className="reference-muted">
-                  粘贴单个配色对象或包含 presets 数组的 JSON；也可先填入当前预设结构直接复制。
-                </p>
-                <textarea
-                  className="reference-json-textarea"
-                  rows={12}
-                  value={importText}
-                  placeholder='{ "name": "我的主题", "mode": "light", "baseColors": { ... } }'
-                  onChange={event => setImportText(event.target.value)}
-                />
-                <div className="reference-modal-actions">
-                  <button
-                    type="button"
-                    className="reference-btn"
-                    onClick={() => setImportText(serializeColorThemePreset(selected))}
-                  >
-                    填入当前预设 JSON
-                  </button>
-                  <div className="reference-topbar-spacer" />
-                  <button type="button" className="reference-btn" onClick={() => setImportOpen(false)}>
-                    取消
-                  </button>
-                  <button type="button" className="reference-btn is-primary" onClick={handleImportSubmit}>
-                    导入到草稿
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+      {importOpen ? (
+        <ThemeJsonDialog
+          value={importText}
+          onChange={setImportText}
+          onFillCurrent={() => setImportText(serializeColorThemePreset(selected))}
+          onSubmit={handleImportSubmit}
+          onClose={() => setImportOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }
 
+function ThemeJsonDialog(props: {
+  value: string
+  onChange: (next: string) => void
+  onFillCurrent: () => void
+  onSubmit: () => void
+  onClose: () => void
+}) {
+  const { value, onChange, onFillCurrent, onSubmit, onClose } = props
+  const focusedRef = React.useRef(false)
+  const attachDialog = React.useCallback((node: HTMLDivElement | null) => {
+    if (node && !focusedRef.current) {
+      focusedRef.current = true
+      node.focus({ preventScroll: true })
+    }
+  }, [])
+
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
+    <div
+      className="reference-modal-backdrop"
+      role="presentation"
+      onClick={onClose}
+      onKeyDown={event => {
+        if (event.key === 'Escape') onClose()
+      }}
+    >
+      <div
+        ref={attachDialog}
+        tabIndex={-1}
+        className="reference-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="导入或导出配色 JSON"
+        onClick={event => event.stopPropagation()}
+      >
+        <div className="reference-modal-head">
+          <h3>导入 / 导出配色 JSON</h3>
+          <button
+            type="button"
+            className="reference-icon-button"
+            aria-label="关闭对话框"
+            onClick={onClose}
+          >
+            <IconClose />
+          </button>
+        </div>
+        <div className="reference-modal-body">
+          <p className="reference-muted">
+            粘贴单个配色对象或包含 presets 数组的 JSON；也可先填入当前预设结构直接复制。
+          </p>
+          <textarea
+            className="reference-json-textarea"
+            rows={10}
+            value={value}
+            placeholder='{ "name": "我的主题", "mode": "light", "baseColors": { ... } }'
+            onChange={event => onChange(event.target.value)}
+          />
+        </div>
+        <div className="reference-modal-actions">
+          <button type="button" className="reference-btn" onClick={onFillCurrent}>
+            填入当前预设 JSON
+          </button>
+          <div className="reference-topbar-spacer" />
+          <button type="button" className="reference-btn" onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="reference-btn is-primary" onClick={onSubmit}>
+            导入到草稿
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 function ThemeColorSwatch(props: {
-  colorKey: keyof BaseColors
   label: string
   value: string
   disabled: boolean
   onChange: (value: string) => void
 }) {
-  const { colorKey, label, value, disabled, onChange } = props
+  const { label, value, disabled, onChange } = props
   const parsed = parseCssColor(value)
   const hexValue = parsed ? formatHexColor(parsed) : '#000000'
-  const alphaPercent = parsed ? Math.round(parsed.a * 100) : 100
-  const showAlpha = colorKey === 'border' || alphaPercent < 100
 
   return (
     <div className="reference-swatch-card">
-      <label className="reference-swatch-preview" style={{ background: value }}>
+      <label className="reference-swatch-preview">
+        <span className="reference-swatch-fill" style={{ background: value }} aria-hidden="true" />
         <input
           type="color"
           aria-label={`选择${label}`}
@@ -400,18 +454,6 @@ function ThemeColorSwatch(props: {
           {value}
         </span>
       </div>
-      {showAlpha && parsed ? (
-        <TracklessSlider
-          label="透明度"
-          min={4}
-          max={100}
-          step={2}
-          value={alphaPercent}
-          disabled={disabled}
-          formatValue={v => `${v}%`}
-          onChange={nextAlpha => onChange(formatCssColor({ ...parsed, a: nextAlpha / 100 }))}
-        />
-      ) : null}
     </div>
   )
 }

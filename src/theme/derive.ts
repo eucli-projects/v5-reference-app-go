@@ -44,6 +44,7 @@ export type ThemeTokens = {
   danger: string
   dangerSoft: string
   scrollbarThumb: string
+  sliderTrack: string
   sliderThumbBorder: string
   sliderThumbInner: string
   shadowSoft: string
@@ -139,6 +140,7 @@ export function deriveThemeTokens(base: BaseColors, mode: ColorThemeMode): Theme
     danger: ensureContrast(base.danger, base.surface, mode, 3),
     dangerSoft: withAlpha(base.danger, isDark ? 0.2 : 0.12),
     scrollbarThumb: base.primary,
+    sliderTrack: withAlpha(base.text, isDark ? 0.22 : 0.14),
     sliderThumbBorder: base.surface,
     sliderThumbInner: withAlpha(textOnAccent, 0.88),
     shadowSoft: formatShadow(base.text, isDark ? 0.32 : 0.1, 20, 0, 0, 8),
@@ -217,6 +219,7 @@ export function themeCssVariables(tokens: ThemeTokens): Record<string, string> {
     '--reference-danger': tokens.danger,
     '--reference-danger-soft': tokens.dangerSoft,
     '--reference-scrollbar-thumb': tokens.scrollbarThumb,
+    '--reference-slider-track': tokens.sliderTrack,
     '--reference-slider-thumb-border': tokens.sliderThumbBorder,
     '--reference-slider-thumb-inner': tokens.sliderThumbInner,
     '--reference-shadow-soft': tokens.shadowSoft,

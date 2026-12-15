@@ -1,7 +1,7 @@
 // 壳级纯函数不变量属性测试：使用 fast-check 与固定种子验证，支持 PROPERTY_SEED 覆盖复现。
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { clamp, snapValue } from '../components/TracklessSlider'
+import { clamp, snapValue } from '../components/RangeSlider'
 import { endpointUrlWithToken } from '../directClient'
 import { isExternalHref } from '../externalLinkGuard'
 import {

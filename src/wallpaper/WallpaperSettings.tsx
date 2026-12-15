@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { TracklessSlider } from '../components/TracklessSlider'
+import { IconClose } from '../components/Icons'
+import { RangeSlider } from '../components/RangeSlider'
 import { useToast } from '../feedback'
 import type { DirectClient } from '../types'
 import {
@@ -218,6 +219,7 @@ export function WallpaperSettings(props: WallpaperSettingsProps) {
               ) : null}
               <div className="reference-wallpaper-preview-badge">
                 {activePreset.name} · {activePreset.view.scale.toFixed(2)}×（{Math.round(activePreset.view.x)}% / {Math.round(activePreset.view.y)}%）
+                {settings.enabled ? '' : ' · 未启用'}
               </div>
             </>
           ) : (
@@ -274,7 +276,7 @@ export function WallpaperSettings(props: WallpaperSettingsProps) {
         </p>
 
         <div className="reference-surface-tuning-grid">
-          <TracklessSlider
+          <RangeSlider
             label="背景白纱透明度"
             min={WALLPAPER_VEIL_OPACITY_MIN}
             max={WALLPAPER_VEIL_OPACITY_MAX}
@@ -285,7 +287,7 @@ export function WallpaperSettings(props: WallpaperSettingsProps) {
             onChange={v => previewSurface('veilOpacity', v)}
             onCommit={v => commitSurface('veilOpacity', v)}
           />
-          <TracklessSlider
+          <RangeSlider
             label="背景磨砂度"
             min={WALLPAPER_VEIL_BLUR_MIN}
             max={WALLPAPER_VEIL_BLUR_MAX}
@@ -296,7 +298,7 @@ export function WallpaperSettings(props: WallpaperSettingsProps) {
             onChange={v => previewSurface('veilBlur', v)}
             onCommit={v => commitSurface('veilBlur', v)}
           />
-          <TracklessSlider
+          <RangeSlider
             label="顶栏透明度"
             min={WALLPAPER_TOPBAR_OPACITY_MIN}
             max={WALLPAPER_TOPBAR_OPACITY_MAX}
@@ -307,7 +309,7 @@ export function WallpaperSettings(props: WallpaperSettingsProps) {
             onChange={v => previewSurface('topbarOpacity', v)}
             onCommit={v => commitSurface('topbarOpacity', v)}
           />
-          <TracklessSlider
+          <RangeSlider
             label="顶栏磨砂度"
             min={WALLPAPER_TOPBAR_BLUR_MIN}
             max={WALLPAPER_TOPBAR_BLUR_MAX}
@@ -381,7 +383,7 @@ function WallpaperPresetCard(props: {
             onRemove()
           }}
         >
-          ×
+          <IconClose size={11} />
         </button>
       ) : null}
     </div>

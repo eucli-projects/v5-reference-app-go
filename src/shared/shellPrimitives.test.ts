@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, decimalPlaces, snapValue } from '../components/TracklessSlider'
+import { clamp, decimalPlaces, snapValue } from '../components/RangeSlider'
 import { endpointUrlWithToken, type BackendEndpoint } from '../directClient'
 import { isExternalHref } from '../externalLinkGuard'
 
@@ -51,7 +51,7 @@ describe('endpointUrlWithToken', () => {
   })
 })
 
-describe('TracklessSlider 数值原语', () => {
+describe('RangeSlider 数值原语', () => {
   it('clamp 与 decimalPlaces 处理边界值', () => {
     expect(clamp(150, 0, 100)).toBe(100)
     expect(clamp(-5, 0, 100)).toBe(0)
