@@ -3,6 +3,7 @@ import {
   ensureContrast,
   formatShadow,
   mixColors,
+  parseCssColor,
   pickReadableOn,
   withAlpha,
 } from './colorMath'
@@ -47,6 +48,7 @@ export type ThemeTokens = {
   sliderTrack: string
   sliderThumbBorder: string
   sliderThumbInner: string
+  cardShadow: string
   shadowSoft: string
   shadowStrong: string
   overlayBackdrop: string
@@ -104,6 +106,13 @@ export function deriveThemeTokens(base: BaseColors, mode: ColorThemeMode): Theme
   const toastWarningIcon = ensureContrast(isDark ? base.warning : adjustLightness(base.warning, 0.22), toastBg, 'dark', 3)
   const toastErrorIcon = ensureContrast(adjustLightness(base.danger, 0.34), toastErrorBg, 'dark', 3)
 
+  const parsedBorder = parseCssColor(base.border)
+  const borderAlpha = parsedBorder?.a ?? 0
+  const borderStrong = withAlpha(
+    parsedBorder ? base.border : base.text,
+    borderAlpha <= 0.001 ? 0 : Math.min(1, borderAlpha * 1.45),
+  )
+
   return {
     canvas: base.background,
     surface: base.surface,
@@ -117,7 +126,7 @@ export function deriveThemeTokens(base: BaseColors, mode: ColorThemeMode): Theme
     textMuted: withAlpha(text, isDark ? 0.68 : 0.62),
     textOnAccent,
     border: base.border,
-    borderStrong: withAlpha(base.text, isDark ? 0.24 : 0.2),
+    borderStrong,
     accent: base.primary,
     accentHover: mixColors(base.primary, isDark ? '#ffffff' : '#000000', 0.16),
     accentSoft: withAlpha(base.primary, isDark ? 0.22 : 0.13),
@@ -143,6 +152,7 @@ export function deriveThemeTokens(base: BaseColors, mode: ColorThemeMode): Theme
     sliderTrack: withAlpha(base.text, isDark ? 0.22 : 0.14),
     sliderThumbBorder: base.surface,
     sliderThumbInner: withAlpha(textOnAccent, 0.88),
+    cardShadow: formatShadow(base.text, isDark ? 0.24 : 0.055, 16, 0, 0, 4),
     shadowSoft: formatShadow(base.text, isDark ? 0.32 : 0.1, 20, 0, 0, 8),
     shadowStrong: formatShadow(base.text, isDark ? 0.48 : 0.2, 34, 0, 0, 14),
     overlayBackdrop: withAlpha(isDark ? '#000000' : base.text, isDark ? 0.64 : 0.42),
@@ -222,6 +232,7 @@ export function themeCssVariables(tokens: ThemeTokens): Record<string, string> {
     '--reference-slider-track': tokens.sliderTrack,
     '--reference-slider-thumb-border': tokens.sliderThumbBorder,
     '--reference-slider-thumb-inner': tokens.sliderThumbInner,
+    '--reference-card-shadow': tokens.cardShadow,
     '--reference-shadow-soft': tokens.shadowSoft,
     '--reference-shadow-strong': tokens.shadowStrong,
     '--reference-overlay-backdrop': tokens.overlayBackdrop,

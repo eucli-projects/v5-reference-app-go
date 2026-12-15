@@ -29,6 +29,7 @@ describe('集中式多预设颜色系统', () => {
   })
 
   it('全部内置预设（含吸收的剪贴板经典配色）标识唯一且正文与代码块均满足 WCAG AA 对比度', () => {
+    expect(DEFAULT_COLOR_THEME_PRESET.id).toBe('rose-pine-dawn')
     expect(COLOR_THEME_BUILTIN_PRESETS.length).toBeGreaterThanOrEqual(17)
     const ids = new Set(COLOR_THEME_BUILTIN_PRESETS.map(item => item.id))
     const names = new Set(COLOR_THEME_BUILTIN_PRESETS.map(item => item.name))
@@ -49,8 +50,11 @@ describe('集中式多预设颜色系统', () => {
       expect(ids.has(expectedId)).toBe(true)
     }
     for (const preset of COLOR_THEME_BUILTIN_PRESETS) {
+      expect(parseCssColor(preset.baseColors.border)?.a).toBe(0)
       const normalized = normalizeColorThemePreset(preset, preset.id)
       const tokens = deriveThemeTokens(normalized.baseColors, normalized.mode)
+      expect(parseCssColor(tokens.border)?.a).toBe(0)
+      expect(parseCssColor(tokens.borderStrong)?.a).toBe(0)
       expect(wcagContrast(tokens.text, tokens.canvas)).toBeGreaterThanOrEqual(4.5)
       expect(wcagContrast(tokens.codeText, tokens.codeBg)).toBeGreaterThanOrEqual(4.5)
       expect(wcagContrast(tokens.textOnAccent, tokens.accent)).toBeGreaterThanOrEqual(3)

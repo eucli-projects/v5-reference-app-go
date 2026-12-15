@@ -284,7 +284,7 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
               <div className="reference-theme-border-alpha">
                 <RangeSlider
                   label="边框透明度"
-                  min={4}
+                  min={0}
                   max={100}
                   step={2}
                   value={borderAlphaPercent}
