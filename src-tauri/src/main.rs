@@ -135,7 +135,8 @@ fn main() {
 
     let backend_state = Arc::new(BackendState::default());
     let backend_state_setup = backend_state.clone();
-    let window_state = Arc::new(FwWindowState::default());
+    let window_bounds_path = launch.window_bounds_path().ok();
+    let window_state = Arc::new(FwWindowState::new(window_bounds_path));
     let window_state_setup = window_state.clone();
     let shutdown_state = ShutdownState::new(
         backend_state.clone(),

@@ -53,9 +53,27 @@ export const BASE_COLOR_LABELS: Record<keyof BaseColors, string> = {
 export const COLOR_THEME_BUILTIN_PRESETS: ReadonlyArray<ColorThemePreset> = [
   // ---- 浅色主题（9 套） ----
   {
+    id: 'rose-pine-dawn',
+    name: '玫瑰晨雾',
+    description: '默认浅色工作台（Rose Pine Dawn），暖米色底配青灰与紫调，低眩光、读起来更柔软。',
+    mode: 'light',
+    baseColors: {
+      background: '#faf4ed',
+      surface: '#fffaf3',
+      surfaceCode: '#f2e9e1',
+      primary: '#286983',
+      secondary: '#907aa9',
+      text: '#575279',
+      border: 'rgba(87, 82, 121, 0.14)',
+      success: '#56949f',
+      warning: '#ea9d34',
+      danger: '#b4637a',
+    },
+  },
+  {
     id: 'misty-blue',
     name: '晨雾蓝',
-    description: '默认浅色工作台，清透克制，适合长时间阅读与日常操作。',
+    description: '清透克制的冷蓝浅色工作台，适合长时间阅读与日常操作。',
     mode: 'light',
     baseColors: {
       background: '#f6f8fb',
@@ -86,24 +104,6 @@ export const COLOR_THEME_BUILTIN_PRESETS: ReadonlyArray<ColorThemePreset> = [
       success: '#40a02b',
       warning: '#df8e1d',
       danger: '#d20f39',
-    },
-  },
-  {
-    id: 'rose-pine-dawn',
-    name: '玫瑰晨雾',
-    description: '暖米色底（Rose Pine Dawn），低眩光、读起来更柔软。',
-    mode: 'light',
-    baseColors: {
-      background: '#faf4ed',
-      surface: '#fffaf3',
-      surfaceCode: '#f2e9e1',
-      primary: '#286983',
-      secondary: '#907aa9',
-      text: '#575279',
-      border: 'rgba(87, 82, 121, 0.14)',
-      success: '#56949f',
-      warning: '#ea9d34',
-      danger: '#b4637a',
     },
   },
   {

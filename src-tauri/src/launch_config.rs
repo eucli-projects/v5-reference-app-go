@@ -68,6 +68,11 @@ impl LaunchConfig {
         }
     }
 
+    /// 实例级本地窗口位置与尺寸记忆文件，与 webview2/ 同属实例根，互不污染。
+    pub(crate) fn window_bounds_path(&self) -> Result<PathBuf, String> {
+        Ok(self.instance_root()?.join("window-bounds.json"))
+    }
+
     /// 内嵌浏览器内核的数据始终放在实例根目录下，不落到系统盘；
     /// 仅创建并返回目录，不写进程级环境变量，交由主窗口显式绑定 `data_directory`。
     pub(crate) fn prepare_webview_data_dir(&self) -> Result<PathBuf, String> {
