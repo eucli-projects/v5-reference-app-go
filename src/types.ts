@@ -18,6 +18,8 @@ export type ReferenceSettings = {
   schemaVersion: number
   dataVersion: number
   message: string
+  theme?: unknown
+  wallpaper?: unknown
   updatedAt: string
 }
 
