@@ -344,21 +344,40 @@ async function verifySidecarIsolation(session, backendExe) {
 }
 
 async function waitForDesktopReady(cdpPort, proc, label) {
-  const target = await waitForCondition(
-    `${label} CDP 页面目标`,
-    async () => {
-      if (proc.exited()) {
-        throw new Error(`${label} 提前退出（code=${proc.exitInfo()?.code}）：\n${proc.stderr() || proc.stdout()}`)
-      }
-      try {
-        const targets = await listPageTargets(cdpPort, { timeoutMs: 2_000 })
-        return targets.find((t) => APP_PAGE_URL_PREFIXES.some((p) => String(t.url || '').startsWith(p))) || null
-      } catch {
-        return null
-      }
-    },
-    { timeoutMs: 60_000, intervalMs: 250 },
-  )
+  let lastProbeError = ''
+  let target
+  try {
+    target = await waitForCondition(
+      `${label} CDP 页面目标`,
+      async () => {
+        if (proc.exited()) {
+          throw new Error(`${label} 提前退出（code=${proc.exitInfo()?.code}）：\n${proc.stderr() || proc.stdout()}`)
+        }
+        try {
+          const targets = await listPageTargets(cdpPort, { timeoutMs: 2_000 })
+          const matched = targets.find((t) => APP_PAGE_URL_PREFIXES.some((p) => String(t.url || '').startsWith(p)))
+          if (!matched) {
+            lastProbeError = `targets=${JSON.stringify(targets.map((t) => ({ type: t.type, url: t.url })))}`
+            return null
+          }
+          return matched
+        } catch (err) {
+          lastProbeError = String(err?.message || err)
+          return null
+        }
+      },
+      { timeoutMs: 60_000, intervalMs: 250 },
+    )
+  } catch (err) {
+    const treeSummary = IS_WINDOWS
+      ? JSON.stringify(
+          processTree(proc.pid).map((p) => ({ pid: p.pid, name: p.name, cmd: String(p.commandLine || '').slice(0, 180) })),
+        )
+      : 'n/a'
+    throw new Error(
+      `${err.message}\n[diag] port=${cdpPort} exited=${proc.exited()} lastProbe=${lastProbeError}\n[diag] tree=${treeSummary}\n[diag] stdout=${proc.stdout().trim()}\n[diag] stderr=${proc.stderr().trim()}`,
+    )
+  }
   const conn = await attachPageTarget(target)
   try {
     await waitForCondition(
@@ -396,13 +415,12 @@ async function verifyDesktopIsolation(session, sourceAppDir) {
   const procA = session.spawn(
     'desktop-alpha',
     path.join(appCopyA, APP_EXE_NAME),
-    ['--instance', 'iso-alpha', '--data-dir', dirA, '--fw-launched', '--fw-action', 'hide'],
+    ['--instance', 'iso-alpha', '--data-dir', dirA, '--cdp-port', String(cdpA), '--fw-launched', '--fw-action', 'hide'],
     {
       cwd: appCopyA,
       env: session.isolatedEnv(
         {
           WEBVIEW2_USER_DATA_FOLDER: poisonA,
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpA}`,
         },
         { sentinelOverride: sentinelA, preserveUserProfile: true },
       ),
@@ -411,13 +429,12 @@ async function verifyDesktopIsolation(session, sourceAppDir) {
   const procB = session.spawn(
     'desktop-beta',
     path.join(appCopyB, APP_EXE_NAME),
-    ['--instance', 'iso-beta', '--data-dir', dirB, '--fw-launched', '--fw-action', 'hide'],
+    ['--instance', 'iso-beta', '--data-dir', dirB, '--cdp-port', String(cdpB), '--fw-launched', '--fw-action', 'hide'],
     {
       cwd: appCopyB,
       env: session.isolatedEnv(
         {
           WEBVIEW2_USER_DATA_FOLDER: poisonB,
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpB}`,
         },
         { sentinelOverride: sentinelB, preserveUserProfile: true },
       ),
@@ -467,7 +484,7 @@ async function verifyDesktopIsolation(session, sourceAppDir) {
         {
           V5_REFERENCE_APP_GO_INSTANCE: 'from-env',
           V5_REFERENCE_APP_GO_DATA_DIR: envDir,
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpEnv}`,
+          V5_REFERENCE_APP_GO_CDP_PORT: String(cdpEnv),
         },
         { sentinelOverride: sentinelPrec, preserveUserProfile: true },
       ),
@@ -482,14 +499,14 @@ async function verifyDesktopIsolation(session, sourceAppDir) {
   const procCli = session.spawn(
     'desktop-cli-over-env',
     path.join(appCopyPrec, APP_EXE_NAME),
-    ['--instance', 'from-cli', '--data-dir', cliDir, '--fw-launched', '--fw-action', 'hide'],
+    ['--instance', 'from-cli', '--data-dir', cliDir, '--cdp-port', String(cdpCli), '--fw-launched', '--fw-action', 'hide'],
     {
       cwd: appCopyPrec,
       env: session.isolatedEnv(
         {
           V5_REFERENCE_APP_GO_INSTANCE: 'from-env',
           V5_REFERENCE_APP_GO_DATA_DIR: envUnusedDir,
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpCli}`,
+          V5_REFERENCE_APP_GO_CDP_PORT: String(cdpEnv),
         },
         { sentinelOverride: sentinelPrec, preserveUserProfile: true },
       ),

@@ -15,6 +15,7 @@ pub(crate) const WEBVIEW2_USER_DATA_FOLDER_ENV: &str = "WEBVIEW2_USER_DATA_FOLDE
 pub(crate) const ENV_INSTANCE: &str = "V5_REFERENCE_APP_GO_INSTANCE";
 pub(crate) const ENV_DATA_DIR: &str = "V5_REFERENCE_APP_GO_DATA_DIR";
 pub(crate) const ENV_BACKEND_PORT: &str = "V5_REFERENCE_APP_GO_BACKEND_PORT";
+pub(crate) const ENV_CDP_PORT: &str = "V5_REFERENCE_APP_GO_CDP_PORT";
 pub(crate) const MIN_USABLE_PORT: u16 = 1024;
 
 /// 清除父进程可能继承的 WEBVIEW2_USER_DATA_FOLDER，防止污染窗口级数据目录绑定与子进程环境。
@@ -31,6 +32,8 @@ struct LaunchConfigFile {
     dev_server_port: Option<u16>,
     /// 可选：固定 Go 侧车监听端口（0 为动态分配，或 1024-65535）。
     backend_port: Option<u16>,
+    /// 可选：主窗口 WebView2 远程调试端口（1024-65535，通过 Host API 直接注入，兼容提权环境）。
+    cdp_port: Option<u16>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -38,6 +41,7 @@ pub(crate) struct LaunchConfig {
     instance: Option<String>,
     data_dir: Option<PathBuf>,
     backend_port: Option<u16>,
+    cdp_port: Option<u16>,
 }
 
 #[derive(Debug, Default)]
@@ -45,6 +49,7 @@ struct CliOverrides {
     instance: Option<String>,
     data_dir: Option<PathBuf>,
     backend_port: Option<u16>,
+    cdp_port: Option<u16>,
 }
 
 static CURRENT: OnceLock<LaunchConfig> = OnceLock::new();
@@ -64,6 +69,7 @@ pub(crate) fn current() -> &'static LaunchConfig {
         instance: None,
         data_dir: None,
         backend_port: None,
+        cdp_port: None,
     };
     CURRENT.get().unwrap_or(&EMPTY)
 }
@@ -87,6 +93,10 @@ impl LaunchConfig {
 
     pub(crate) fn backend_port(&self) -> Option<u16> {
         self.backend_port
+    }
+
+    pub(crate) fn cdp_port(&self) -> Option<u16> {
+        self.cdp_port
     }
 
     /// 实例根目录：指定了数据目录就用它，否则以程序本体为锚。
@@ -144,6 +154,10 @@ where
         }
         _ => None,
     };
+    let env_cdp_port = match env_lookup(ENV_CDP_PORT) {
+        Some(raw) if !raw.trim().is_empty() => Some(parse_cdp_port_str(&raw, ENV_CDP_PORT)?),
+        _ => None,
+    };
 
     let cli = parse_cli_overrides(cli_args)?;
 
@@ -154,6 +168,7 @@ where
             .backend_port
             .or(env_backend_port)
             .or(file_cfg.backend_port),
+        cdp_port: cli.cdp_port.or(env_cdp_port).or(file_cfg.cdp_port),
     })
 }
 
@@ -177,6 +192,11 @@ fn parse_cli_overrides(args: &[String]) -> Result<CliOverrides, String> {
         } else if token == "--backend-port" {
             let raw = next_cli_value(args, &mut i, "--backend-port")?;
             out.backend_port = Some(parse_backend_port_str(raw, "--backend-port")?);
+        } else if let Some(raw) = token.strip_prefix("--cdp-port=") {
+            out.cdp_port = Some(parse_cdp_port_str(raw, "--cdp-port")?);
+        } else if token == "--cdp-port" {
+            let raw = next_cli_value(args, &mut i, "--cdp-port")?;
+            out.cdp_port = Some(parse_cdp_port_str(raw, "--cdp-port")?);
         }
         i += 1;
     }
@@ -210,10 +230,15 @@ fn parse(text: &str) -> Result<LaunchConfig, String> {
         None => None,
         Some(port) => Some(validate_backend_port(port, "backendPort")?),
     };
+    let cdp_port = match file.cdp_port {
+        None => None,
+        Some(port) => Some(validate_cdp_port(port, "cdpPort")?),
+    };
     Ok(LaunchConfig {
         instance,
         data_dir,
         backend_port,
+        cdp_port,
     })
 }
 
@@ -253,6 +278,23 @@ fn parse_backend_port_str(raw: &str, label: &str) -> Result<u16, String> {
     validate_backend_port(port, label)
 }
 
+fn validate_cdp_port(port: u16, label: &str) -> Result<u16, String> {
+    if port < MIN_USABLE_PORT {
+        return Err(format!(
+            "{label} {port} 不合法：必须位于 {MIN_USABLE_PORT}-65535"
+        ));
+    }
+    Ok(port)
+}
+
+fn parse_cdp_port_str(raw: &str, label: &str) -> Result<u16, String> {
+    let trimmed = raw.trim();
+    let port = trimmed
+        .parse::<u16>()
+        .map_err(|_| format!("{label} {raw:?} 不是合法端口（{MIN_USABLE_PORT}-65535）"))?;
+    validate_cdp_port(port, label)
+}
+
 fn is_valid_instance(value: &str) -> bool {
     let mut chars = value.chars();
     let Some(first) = chars.next() else {
@@ -284,6 +326,7 @@ mod tests {
         assert_eq!(config.desktop_identifier(BASE), BASE);
         assert_eq!(config.data_dir_override(), None);
         assert_eq!(config.backend_port(), None);
+        assert_eq!(config.cdp_port(), None);
     }
 
     #[test]
@@ -325,6 +368,7 @@ mod tests {
                 "instance": "file-inst",
                 "dataDir": file_dir,
                 "backendPort": 20010,
+                "cdpPort": 20110,
             })
             .to_string(),
         )
@@ -334,6 +378,7 @@ mod tests {
             ENV_INSTANCE => Some("env-inst".to_string()),
             ENV_DATA_DIR => Some(env_dir.clone()),
             ENV_BACKEND_PORT => Some("20011".to_string()),
+            ENV_CDP_PORT => Some("20111".to_string()),
             _ => None,
         };
 
@@ -343,6 +388,7 @@ mod tests {
                 instance: file_cfg.instance.clone(),
                 data_dir: file_cfg.data_dir.clone(),
                 backend_port: file_cfg.backend_port,
+                cdp_port: file_cfg.cdp_port,
             },
             env_map,
             &[],
@@ -351,6 +397,7 @@ mod tests {
         assert_eq!(env_wins.instance(), Some("env-inst"));
         assert_eq!(env_wins.data_dir_override(), Some(Path::new(&env_dir)));
         assert_eq!(env_wins.backend_port(), Some(20011));
+        assert_eq!(env_wins.cdp_port(), Some(20111));
 
         // CLI beats Env and launch.local.json (both space-separated and = forms, ignoring --fw-*)
         let cli_wins = resolve_from(
@@ -364,12 +411,15 @@ mod tests {
                 "cli-inst".to_string(),
                 format!("--data-dir={cli_dir}"),
                 "--backend-port=20012".to_string(),
+                "--cdp-port".to_string(),
+                "20112".to_string(),
             ],
         )
         .unwrap();
         assert_eq!(cli_wins.instance(), Some("cli-inst"));
         assert_eq!(cli_wins.data_dir_override(), Some(Path::new(&cli_dir)));
         assert_eq!(cli_wins.backend_port(), Some(20012));
+        assert_eq!(cli_wins.cdp_port(), Some(20112));
     }
 
     #[test]
@@ -470,6 +520,7 @@ mod tests {
             instance: Some("001-test".to_string()),
             data_dir: Some(temp_root.clone()),
             backend_port: None,
+            cdp_port: None,
         };
         let webview_dir = config.prepare_webview_data_dir().unwrap();
         assert_eq!(webview_dir, temp_root.join("webview2"));

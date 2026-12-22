@@ -334,13 +334,22 @@ async function runVerification(options) {
     const desktopProc = session.spawn(
       'desktop-silent',
       targetExe,
-      ['--instance', instance, '--data-dir', session.dataDir, '--fw-launched', '--fw-action', 'hide'],
+      [
+        '--instance',
+        instance,
+        '--data-dir',
+        session.dataDir,
+        '--cdp-port',
+        String(cdpPort),
+        '--fw-launched',
+        '--fw-action',
+        'hide',
+      ],
       {
         cwd: runDir,
         env: session.isolatedEnv(
           {
             WEBVIEW2_USER_DATA_FOLDER: poisonWebviewDir,
-            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort}`,
           },
           { preserveUserProfile: true },
         ),

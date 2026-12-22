@@ -114,13 +114,22 @@ process.on('SIGTERM', () => {
 
 child = spawn(
   targetExe,
-  ['--instance', instance, '--data-dir', dataDir, '--fw-launched', '--fw-action', 'hide'],
+  [
+    '--instance',
+    instance,
+    '--data-dir',
+    dataDir,
+    '--cdp-port',
+    String(cdpPort),
+    '--fw-launched',
+    '--fw-action',
+    'hide',
+  ],
   {
     cwd: runDir,
     env: {
       ...process.env,
       WEBVIEW2_USER_DATA_FOLDER: poisonWebviewDir,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort}`,
     },
     stdio: 'inherit',
     windowsHide: true,
