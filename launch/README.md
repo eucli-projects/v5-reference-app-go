@@ -1,31 +1,39 @@
 > 归属：[仓库总入口](../README.md)
 
-# launch：启动配置
+# launch：启动配置与自隔离参数
 
-让同一个 App 在一台机器上同时跑多份、互不干扰。
+让同一个 App 在一台机器上同时跑多份、互不干扰，无需外部租约服务。
 
 ## 文件
 
 - `launch.example.json`：示例，进 git。开分支时由 `eucli-cf` 替换占位并渲染为 `launch.local.json`。
 - `launch.local.json`：本机生效文件，不进 git，也不进正式发版包。
-- `eucli-inst.toml`：轻量快检档的 `eucli-inst` 隔离托管清单（Go 侧车 + Vite 开发桥接）。
-- `eucli-inst-desktop.toml`：完整静默实机档的 `eucli-inst` 隔离托管清单（隔离桌面副本 + WebView2 CDP）。
 
-## 隔离托管清单
+## 参数化自隔离（优先级：`CLI > Env > launch.local.json > 默认值`）
 
-| 清单 | 命名端口 | 隔离子目录 | 模板变量 |
+### 桌面客户端（`v5-reference-app-go.exe`）
+
+| 能力 | CLI 参数 | 环境变量 | `launch.local.json` 键 | 默认值 / 说明 |
+| --- | --- | --- | --- | --- |
+| 实例名 | `--instance <name>` | `V5_REFERENCE_APP_GO_INSTANCE` | `instance` | 无；指定后区分桌面标识与独立托盘 |
+| 实例根目录 | `--data-dir <abs-path>` | `V5_REFERENCE_APP_GO_DATA_DIR` | `dataDir` | 程序本体旁边；指定后 `data/`、`webview2/`、`window-bounds.json` 与 `single-instance.json` 全部收口在此目录内 |
+| 侧车端口 | `--backend-port <port>` | `V5_REFERENCE_APP_GO_BACKEND_PORT` | `backendPort` | `0`（动态分配）；或 `1024-65535` |
+
+### Go 侧车（`v5-reference-app-go-backend.exe`）
+
+| 能力 | CLI 参数 | 环境变量 | 默认值 / 说明 |
 | --- | --- | --- | --- |
-| `eucli-inst.toml` | `web` | `data`、`temp`、`logs`、`evidence` | `backend_exe`：最新 `v5-reference-app-go-backend.exe` 路径 |
-| `eucli-inst-desktop.toml` | `cdp` | `data`、`temp`、`logs`、`user_data`、`evidence` | `app_dir`：包含 `v5-reference-app-go.exe` 的装配目录 |
+| 数据目录 | `-data-dir <path>` | `FW_APP_DATA_DIR` | 必填；持独占文件锁 `.v5-reference-app-go.lock`，双开冲突报 `V5_REFERENCE_APP_GO_DATA_DIR_IN_USE` |
+| 会话令牌 | `-token <secret>` | `FW_APP_SESSION_TOKEN` | 必填；WebSocket 鉴权凭据 |
+| 监听端口 | `-port <port>` | `FW_APP_PORT` | `0`（动态分配）；或 `1024-65535`，端口占用显式失败 |
 
-两份清单均声明 `[protect] paths = ["data"]` 与 `git_clean = true`，执行托管验收前需保持工作树干净。对应原子见 [verify-ui-light](../.dev-tools/general-verification-tools/verify-ui-light/README.md) 与 [verify-desktop-silent](../.dev-tools/general-verification-tools/verify-desktop-silent/README.md)。
+### 前端开发服务
 
-## 配置项
+| 能力 | 环境变量 | `launch.local.json` 键 | 默认值 |
+| --- | --- | --- | --- |
+| 开发服务器端口 | `V5_REFERENCE_APP_GO_DEV_SERVER_PORT` | `devServerPort` | `1434` |
+| Vite 预构建缓存目录 | `V5_REFERENCE_APP_GO_VITE_CACHE_DIR` | — | `node_modules/.vite` |
 
-| 项 | 作用 | 不写时 |
-| --- | --- | --- |
-| `instance` | 实例名，追加到程序标识后区分单实例锁 | 用默认标识 |
-| `dataDir` | 实例根目录（绝对路径），承载 `data` 与 `webview2` | 程序本体旁边 |
-| `devServerPort` | 开发时前端开发服务器端口 | 1434 |
+自动化隔离验收由仓内零依赖底座 `.dev-tools/common/localinst/` 驱动，见 [verify-isolation](../.dev-tools/general-verification-tools/verify-isolation/README.md) 与 [长期验证原子](../.dev-tools/general-verification-tools/README.md)。
 
 <!-- edm-dep: launch/launch.example.json @ 15f1af3c57c9 -->
