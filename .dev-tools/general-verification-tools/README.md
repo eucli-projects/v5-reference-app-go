@@ -32,4 +32,4 @@
 | `verify-all` | `ci-route`（默认路由至云端 CI） | 默认接管/触发云端 CI 整仓全量验收 |
 | `verify-all-local` | `verify-static` → `verify-unit` → `verify-instances-local` | 本机兜底的整仓全量闭环 |
 
-<!-- edm-dep: eucli-run.json @ 992ea6049b0a -->
+<!-- edm-dep: eucli-run.json @ 5c4b2bed4bb7 -->

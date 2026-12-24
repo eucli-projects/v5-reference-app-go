@@ -46,4 +46,4 @@ Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前
 | [verify-ui-property](.dev-tools/general-verification-tools/verify-ui-property/README.md) | 界面级随机属性探索（真机） | 确定性 Mulberry32 原生 CDP 多步壳级交互、硬不变量与零布局跳变校验 |
 | [verify-desktop-silent](.dev-tools/general-verification-tools/verify-desktop-silent/README.md) | 完整静默实机档桌面验收（真机） | 真实 Tauri 桌面程序 + WebView2 原生 CDP、隐藏窗口与进程树清零 |
 
-<!-- edm-dep: eucli-run.json @ 992ea6049b0a -->
+<!-- edm-dep: eucli-run.json @ 5c4b2bed4bb7 -->
