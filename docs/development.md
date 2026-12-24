@@ -31,8 +31,8 @@ pnpm run apps:version:check  # 校验版本号一致性
 | 命令 | 用途 |
 | --- | --- |
 | `node scripts/run-eucli-actions.mjs --list` | 查看全部可用动作名 |
-| `node scripts/run-eucli-actions.mjs verify-static` | 静态门禁：TS/ESLint/Go Lint/Clippy + 密钥扫描 + 版本一致性 |
-| `node scripts/run-eucli-actions.mjs verify-unit` | 全量单测与属性测试（脚本、前端、Go、Rust、工具、`localinst`、`ci-route` 与 `dev-preview` 自测） |
+| `node scripts/run-eucli-actions.mjs verify-static` | 静态门禁：TS/ESLint/Go Lint/Clippy + 密钥扫描 + 文档一跳门禁 + 版本一致性 |
+| `node scripts/run-eucli-actions.mjs verify-unit` | 全量单测与属性测试（脚本、前端、Go、Rust、密钥扫描、文档体检、测试数据、`localinst`、`ci-route` 与 `dev-preview` 自测） |
 | `node scripts/run-eucli-actions.mjs dev-preview` | 一键拉起本地隔离桌面预览实例（自动灌数与分配 CDP 端口） |
 | `node scripts/run-eucli-actions.mjs atom-verify-isolation` | 完整隔离自检器（双实例并发、锁冲突、端口冲突、参数优先级、哨兵零越界） |
 | `node scripts/run-eucli-actions.mjs verify-instances` | 默认路由到云端 CI 执行全量真机实例验收（未提交/未推送时拦截并提示） |
@@ -58,7 +58,7 @@ pnpm run apps:version:check  # 校验版本号一致性
 
 仓库通过 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 在 GitHub Actions `windows-latest` 上运行薄外壳云端验证（直接调用 `node scripts/run-eucli-actions.mjs`，本机与云端完全同口径）：
 
-- **云端自动执行**：`verify-static` → `verify-unit` → `package`（Windows 正式编译与成品 zip 打包）→ `verify-instances-local`（`runner.os == 'Windows'`，复用成品包零重复编译执行全量真机实例与自隔离验收，避免触发 `ci-route` 防递归守卫）→ 上传 14 天构建产物。
+- **云端自动执行**：`verify-static`（静态检查、密钥扫描、文档一跳门禁、版本校验）→ `verify-unit`（含 `atom-test-doc-check`）→ `package`（Windows 正式编译与成品 zip 打包）→ `verify-instances-local`（`runner.os == 'Windows'`，复用成品包零重复编译执行全量真机实例与自隔离验收，避免触发 `ci-route` 防递归守卫）→ 上传 14 天构建产物。同时由独立轻量工作流 [`.github/workflows/doc-check.yml`](../.github/workflows/doc-check.yml) 调用 `eucli-doc-manager` 共享可复用工作流在十余秒内完成严格文档体检（纯 `**/*.md` 文档变更自动跳过重型 `ci.yml`）。
 - **本机交互调试**：手工调试或 AI 附着排查直接在本地通过 `--instance` / `--data-dir` / 端口参数自由拉起隔离实例，不改动源码也不依赖任何外部租约守护进程。
 
 推荐日常协作流程：
