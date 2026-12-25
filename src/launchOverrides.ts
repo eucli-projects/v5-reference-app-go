@@ -78,3 +78,22 @@ export function buildTopbarOverrideBadge(
     count: overrides.length,
   }
 }
+
+export function isDataDirLockedByOverride(status: DataDirStatus | null): boolean {
+  return Boolean(status?.dataDirOverride)
+}
+
+export function dataDirLockMessage(status: DataDirStatus | null): string | null {
+  if (!status?.dataDirOverride) return null
+  const source = status.dataDirOverrideSource
+    ? formatOverrideSource(status.dataDirOverrideSource)
+    : '启动覆写'
+  return `当前数据目录受 ${source} 覆写锁定，禁止在运行中修改宿主数据目录配置。`
+}
+
+export function canPickDataDirInRuntime(
+  tauriRuntime: boolean,
+  status: DataDirStatus | null,
+): boolean {
+  return tauriRuntime && !isDataDirLockedByOverride(status)
+}

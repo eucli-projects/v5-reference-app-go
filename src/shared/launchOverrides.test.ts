@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { buildConnectionNotice } from '../feedback'
 import {
   buildTopbarOverrideBadge,
+  canPickDataDirInRuntime,
   collectActiveOverrides,
+  dataDirLockMessage,
   formatOverrideSource,
+  isDataDirLockedByOverride,
 } from '../launchOverrides'
 import { DEFAULT_LAUNCH_INFO, type DataDirStatus, type FwLaunchInfo } from '../types'
 
@@ -88,5 +92,55 @@ describe('非默认覆写可见性（规则 4）', () => {
     ])
     const badge = buildTopbarOverrideBadge(items)
     expect(badge?.label).toBe('非默认覆写 · 1')
+  })
+
+  it('存在启动数据目录覆写时锁定数据目录切换并从连接故障提示隐藏数据目录按钮', () => {
+    const lockedStatus: DataDirStatus = {
+      dataDir: 'E:\\Temp\\iso-alpha\\data',
+      defaultDataDir: 'D:\\Apps\\v5-reference-app-go\\data',
+      configuredDataDir: null,
+      dataDirOverride: 'E:\\Temp\\iso-alpha',
+      dataDirOverrideSource: 'cli',
+      writable: true,
+      error: null,
+    }
+    expect(isDataDirLockedByOverride(lockedStatus)).toBe(true)
+    expect(canPickDataDirInRuntime(true, lockedStatus)).toBe(false)
+    expect(dataDirLockMessage(lockedStatus)).toContain('CLI 参数')
+    expect(dataDirLockMessage(lockedStatus)).toContain('覆写锁定')
+
+    const lockedNotice = buildConnectionNotice({
+      phase: 'failed',
+      connectionError: '连接失败',
+      canPickDataDir: canPickDataDirInRuntime(true, lockedStatus),
+      onRetry: () => {},
+      onPickDataDir: () => {},
+      onDismissConnectionError: () => {},
+    })
+    expect(lockedNotice?.actions?.map(action => action.label)).toEqual(['重试'])
+
+    const defaultStatus: DataDirStatus = {
+      dataDir: 'D:\\Apps\\v5-reference-app-go\\data',
+      defaultDataDir: 'D:\\Apps\\v5-reference-app-go\\data',
+      configuredDataDir: null,
+      dataDirOverride: null,
+      dataDirOverrideSource: null,
+      writable: true,
+      error: null,
+    }
+    expect(isDataDirLockedByOverride(defaultStatus)).toBe(false)
+    expect(canPickDataDirInRuntime(true, defaultStatus)).toBe(true)
+    expect(canPickDataDirInRuntime(false, defaultStatus)).toBe(false)
+    expect(dataDirLockMessage(defaultStatus)).toBeNull()
+
+    const normalNotice = buildConnectionNotice({
+      phase: 'failed',
+      connectionError: '连接失败',
+      canPickDataDir: canPickDataDirInRuntime(true, defaultStatus),
+      onRetry: () => {},
+      onPickDataDir: () => {},
+      onDismissConnectionError: () => {},
+    })
+    expect(normalNotice?.actions?.map(action => action.label)).toEqual(['重试', '数据目录'])
   })
 })

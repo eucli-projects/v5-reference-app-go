@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// verify-isolation：v5-reference-app-go 完整自隔离自检器（零外部租约依赖）。
+// verify-app-isolation：v5-reference-app-go 应用级真实侧车与桌面双开自隔离自检器（零外部租约依赖）。
 //
 // 自动校验 5 项硬事实：
 //   1. 同机双实例并发隔离：Go 侧车双实例（及 Windows 真机双桌面实例）并发运行、端口/数据/令牌互不串扰；
@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   attachPageTarget,
   canonicalPath,
+  clickSelector,
   createSentinelHome,
   createSession,
   evaluate,
@@ -40,10 +41,10 @@ const APP_EXE_NAME = 'v5-reference-app-go.exe'
 const APP_DIR_CANDIDATES = ['dist-app/v5-windows/package', 'dist-app/v5-windows-dev/package']
 const APP_PAGE_URL_PREFIXES = ['http://tauri.localhost', 'http://127.0.0.1']
 
-const HELP_TEXT = `完整隔离自检器（verify-isolation）
+const HELP_TEXT = `应用级隔离自检器（verify-app-isolation）
 
 用法：
-  node .dev-tools/general-verification-tools/verify-isolation/run.mjs [选项]
+  node .dev-tools/general-verification-tools/verify-app-isolation/run.mjs [选项]
 
 选项：
   --backend-exe <path>  复用指定 Go 侧车二进制
@@ -87,7 +88,7 @@ export function parseArgs(argv) {
 }
 
 function log(msg) {
-  process.stdout.write(`[verify-isolation] ${msg}\n`)
+  process.stdout.write(`[verify-app-isolation] ${msg}\n`)
 }
 
 function assert(cond, message) {
@@ -394,7 +395,34 @@ async function waitForDesktopReady(cdpPort, proc, label) {
       conn,
       `Number(document.querySelector('[data-launch-overrides-badge="true"]')?.getAttribute('data-launch-overrides-count') ?? 0)`,
     )
-    return { status, launchInfo, badgeCount }
+    const pickRejection = await evaluate(
+      conn,
+      `(async () => { try { await window.__TAURI_INTERNALS__.invoke('pick_data_dir'); return { rejected: false, error: '' } } catch (e) { return { rejected: true, error: String(e) } } })()`,
+    )
+    let uiOverrideFlow = null
+    if (label === 'desktop-alpha') {
+      await clickSelector(conn, "button[aria-label='设置']")
+      await clickSelector(conn, "button[role='tab']:has-text('数据')")
+      const dataTabState = await evaluate(
+        conn,
+        `(() => {
+          const btn = Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').trim() === '选择数据目录')
+          const hint = document.querySelector('[data-data-dir-locked-hint="true"]')
+          return { pickDisabled: Boolean(btn?.disabled), hintText: (hint?.textContent || '').trim() }
+        })()`,
+      )
+      await clickSelector(conn, '[data-launch-overrides-badge="true"]')
+      const overviewAfterBadge = await evaluate(
+        conn,
+        `(() => {
+          const activeTab = document.querySelector('button[role="tab"][aria-selected="true"]')
+          const panel = document.querySelector('[data-launch-overrides-panel="true"]')
+          return { activeTabText: (activeTab?.textContent || '').trim(), hasOverridesPanel: Boolean(panel) }
+        })()`,
+      )
+      uiOverrideFlow = { dataTabState, overviewAfterBadge }
+    }
+    return { status, launchInfo, badgeCount, pickRejection, uiOverrideFlow }
   } finally {
     conn.close()
   }
@@ -460,8 +488,26 @@ async function verifyDesktopIsolation(session, sourceAppDir) {
   assert(statusA.dataDirOverrideSource === 'cli', `desktop-alpha 覆写来源应为 cli，实际 ${statusA.dataDirOverrideSource}`)
   assert(Array.isArray(readyA.launchInfo?.overrides) && readyA.launchInfo.overrides.length >= 3, 'desktop-alpha fw_launch_info 缺少非默认覆写明细')
   assert(readyA.badgeCount >= 3, `desktop-alpha 顶栏未渲染非默认覆写徽章：badgeCount=${readyA.badgeCount}`)
+  assert(
+    readyA.pickRejection?.rejected === true && String(readyA.pickRejection?.error || '').includes('覆写锁定'),
+    `desktop-alpha 覆写态未拒绝 pick_data_dir：${JSON.stringify(readyA.pickRejection)}`,
+  )
+  assert(
+    readyA.uiOverrideFlow?.dataTabState?.pickDisabled === true &&
+      String(readyA.uiOverrideFlow?.dataTabState?.hintText || '').includes('覆写锁定'),
+    `desktop-alpha 数据页未禁用选择数据目录按钮：${JSON.stringify(readyA.uiOverrideFlow)}`,
+  )
+  assert(
+    readyA.uiOverrideFlow?.overviewAfterBadge?.activeTabText === '概览' &&
+      readyA.uiOverrideFlow?.overviewAfterBadge?.hasOverridesPanel === true,
+    `desktop-alpha 点击顶栏覆写徽章未切回概览页：${JSON.stringify(readyA.uiOverrideFlow)}`,
+  )
   assert(!samePath(statusB.defaultDataDir, statusB.dataDir), `desktop-beta defaultDataDir 不应被覆写目录顶替：${statusB.defaultDataDir}`)
   assert(readyB.badgeCount >= 3, `desktop-beta 顶栏未渲染非默认覆写徽章：badgeCount=${readyB.badgeCount}`)
+  assert(
+    readyB.pickRejection?.rejected === true && String(readyB.pickRejection?.error || '').includes('覆写锁定'),
+    `desktop-beta 覆写态未拒绝 pick_data_dir：${JSON.stringify(readyB.pickRejection)}`,
+  )
   assert(fs.existsSync(path.join(dirA, 'webview2')), 'desktop-alpha 缺少隔离 webview2/')
   assert(fs.existsSync(path.join(dirB, 'webview2')), 'desktop-beta 缺少隔离 webview2/')
   assert(fs.existsSync(path.join(dirA, 'single-instance.json')), 'desktop-alpha 缺少隔离 single-instance.json')
@@ -552,7 +598,7 @@ async function main(argv) {
     return 0
   }
 
-  const session = createSession('v5-ref-verify-isolation', { repoRoot: REPO_ROOT })
+  const session = createSession('v5-ref-verify-app-isolation', { repoRoot: REPO_ROOT })
   let keepOnFailure = false
   try {
     const backendExe = options.backendExe ? path.resolve(options.backendExe) : buildBackend(session.tempDir)
@@ -574,14 +620,14 @@ async function main(argv) {
       )
     }
 
-    session.assertSentinelClean('verify-isolation')
-    session.assertWorkspaceClean('verify-isolation')
-    log(`ALL PASS | verify-isolation | session=${session.id}`)
+    session.assertSentinelClean('verify-app-isolation')
+    session.assertWorkspaceClean('verify-app-isolation')
+    log(`ALL PASS | verify-app-isolation | session=${session.id}`)
     return 0
   } catch (error) {
     keepOnFailure = true
-    process.stderr.write(`[verify-isolation] FAIL：${String(error?.message || error)}\n`)
-    process.stderr.write(`[verify-isolation] 调试日志目录：${session.logsDir}\n`)
+    process.stderr.write(`[verify-app-isolation] FAIL：${String(error?.message || error)}\n`)
+    process.stderr.write(`[verify-app-isolation] 调试日志目录：${session.logsDir}\n`)
     return 1
   } finally {
     await session.close({ keepDir: keepOnFailure, verifyPorts: false })
@@ -598,7 +644,7 @@ if (isDirectRun) {
       process.exitCode = code
     })
     .catch((error) => {
-      process.stderr.write(`[verify-isolation] ${String(error?.message || error)}\n`)
+      process.stderr.write(`[verify-app-isolation] ${String(error?.message || error)}\n`)
       process.exitCode = 2
     })
 }

@@ -2,7 +2,7 @@ import * as React from 'react'
 import { SettingsTabs, type SettingsTabItem } from './components/SettingsTabs'
 import { RangeSlider } from './components/RangeSlider'
 import { useToast } from './feedback'
-import { formatOverrideSource } from './launchOverrides'
+import { dataDirLockMessage, formatOverrideSource } from './launchOverrides'
 import { ScrollArea } from './scrollbar'
 import {
   ColorThemeSettings,
@@ -19,7 +19,7 @@ import type {
 } from './types'
 import { WallpaperSettings, type WallpaperSettingsModel } from './wallpaper'
 
-type SettingsTab = 'overview' | 'theme' | 'wallpaper' | 'data' | 'backend' | 'example' | 'components'
+export type SettingsTab = 'overview' | 'theme' | 'wallpaper' | 'data' | 'backend' | 'example' | 'components'
 
 const SETTINGS_TABS: Array<SettingsTabItem<SettingsTab>> = [
   { id: 'overview', label: '概览' },
@@ -38,6 +38,8 @@ const DEMO_SCROLL_ITEMS = Array.from({ length: 14 }, (_, index) => ({
 }))
 
 type SettingsPageProps = {
+  activeTab: SettingsTab
+  onTabChange: (tab: SettingsTab) => void
   launchInfo: FwLaunchInfo
   activeOverrides: ReadonlyArray<DisplayOverrideEntry>
   initialCommand: string | null
@@ -274,6 +276,8 @@ function DataDirPanel(props: {
   onPickDataDir: () => Promise<void> | void
 }) {
   const { status, busy, onPickDataDir } = props
+  const lockMessage = dataDirLockMessage(status)
+  const isLocked = lockMessage !== null
   return (
     <div className="reference-settings-stack">
       <article className="reference-panel">
@@ -302,8 +306,20 @@ function DataDirPanel(props: {
           <FieldValue label="可写状态" value={formatWritableStatus(status)} />
         </dl>
         <div className="reference-actions">
-          <button type="button" onClick={() => { void onPickDataDir() }} disabled={busy}>选择数据目录</button>
+          <button
+            type="button"
+            onClick={() => { void onPickDataDir() }}
+            disabled={busy || isLocked}
+            title={lockMessage ?? undefined}
+          >
+            选择数据目录
+          </button>
         </div>
+        {lockMessage ? (
+          <p className="reference-muted reference-footnote" data-data-dir-locked-hint="true">
+            {lockMessage}
+          </p>
+        ) : null}
       </article>
     </div>
   )
@@ -311,6 +327,8 @@ function DataDirPanel(props: {
 
 export function SettingsPage(props: SettingsPageProps) {
   const {
+    activeTab,
+    onTabChange,
     launchInfo,
     activeOverrides,
     initialCommand,
@@ -334,7 +352,6 @@ export function SettingsPage(props: SettingsPageProps) {
     onPickDataDir,
     onRestartBackend,
   } = props
-  const [activeTab, setActiveTab] = React.useState<SettingsTab>('overview')
 
   const renderPanel = (tab: SettingsTab, content: React.ReactNode) => (
     <div
@@ -350,7 +367,7 @@ export function SettingsPage(props: SettingsPageProps) {
 
   return (
     <section className="reference-settings-page" aria-label="参考应用设置">
-      <SettingsTabs items={SETTINGS_TABS} value={activeTab} onChange={setActiveTab} ariaLabel="设置分类" />
+      <SettingsTabs items={SETTINGS_TABS} value={activeTab} onChange={onTabChange} ariaLabel="设置分类" />
 
       {renderPanel('overview', (
         <div className="reference-settings-stack">

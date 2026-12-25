@@ -103,12 +103,37 @@ pub(crate) fn build_data_dir_status(
     }
 }
 
+pub(crate) fn ensure_data_dir_mutable(launch: &LaunchConfig) -> Result<(), String> {
+    if let Some(overridden) = launch.data_dir_override() {
+        let source = launch
+            .data_dir_override_source()
+            .map(LaunchOverrideSource::display_label)
+            .unwrap_or("启动覆写");
+        return Err(format!(
+            "当前数据目录受{source}覆写锁定（{}），禁止在运行中修改宿主数据目录配置",
+            overridden.display()
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn save_data_dir(app: &tauri::AppHandle, data_dir: &Path) -> Result<(), String> {
+    let launch = crate::launch_config::current();
+    ensure_data_dir_mutable(launch)?;
+    let config_path = settings_path(app)?;
+    save_data_dir_to_path(&config_path, launch, data_dir)
+}
+
+pub(crate) fn save_data_dir_to_path(
+    config_path: &Path,
+    launch: &LaunchConfig,
+    data_dir: &Path,
+) -> Result<(), String> {
+    ensure_data_dir_mutable(launch)?;
     ensure_writable_dir(data_dir)?;
     let settings = ReferenceSettings {
         data_dir: Some(data_dir.display().to_string()),
     };
-    let config_path = settings_path(app)?;
     if let Some(parent) = config_path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("创建配置目录失败: {e}"))?;
     }
@@ -198,6 +223,43 @@ mod tests {
         assert_eq!(status.data_dir_override, None);
         assert_eq!(status.data_dir_override_source, None);
         assert!(status.writable);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn save_data_dir_rejects_override_without_touching_host_config() {
+        let base = std::env::temp_dir().join(format!(
+            "v5-ref-data-dir-lock-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let override_root = base.join("isolated-root");
+        let host_cfg = base.join("host-appdata").join(CONFIG_FILE);
+        let target_dir = base.join("picked-data");
+
+        let overridden_launch = LaunchConfig::from_override_for_test(
+            Some("iso-lock"),
+            Some(&override_root),
+            None,
+            None,
+            LaunchOverrideSource::Env,
+        );
+        let err = save_data_dir_to_path(&host_cfg, &overridden_launch, &target_dir).unwrap_err();
+        assert!(err.contains("环境变量"), "expected source in error: {err}");
+        assert!(err.contains("覆写锁定"), "expected lock hint in error: {err}");
+        assert!(
+            !host_cfg.exists(),
+            "host config file must NOT be created when dataDir is overridden"
+        );
+        assert!(
+            !target_dir.exists(),
+            "target dir must NOT be touched when rejected by override lock"
+        );
+
+        let default_launch = LaunchConfig::default();
+        save_data_dir_to_path(&host_cfg, &default_launch, &target_dir).unwrap();
+        assert!(host_cfg.is_file(), "default launch should persist config file");
 
         let _ = std::fs::remove_dir_all(&base);
     }

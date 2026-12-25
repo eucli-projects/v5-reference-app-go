@@ -5,7 +5,7 @@ import { buildV5AppPackage, loadAppConfig, rootDir } from './lib/v5-app-packagin
 
 const usageLine = [
   '用法：node scripts/package-app.mjs [--no-build] [--out <dir>]',
-  '说明：装配 release 基础成品包（zip）；商店化由协议工具在协议目录 dist/ 完成。',
+  '说明：装配 release 基础成品包（zip）；云端商店封装与发布由 .github/workflows/release.yml 经 fast-window-release-workflows 三层发布体系完成。',
 ].join('\n')
 
 function parseArgs(argv) {

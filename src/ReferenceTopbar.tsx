@@ -14,6 +14,7 @@ type ReferenceTopbarProps = {
   overrideBadge: TopbarOverrideBadge | null
   onBack: () => void
   onOpenSettings: () => void
+  onOpenOverrides: () => void
   onStartDragging: () => Promise<void> | void
   windowActions: WindowControlActions
 }
@@ -44,7 +45,16 @@ function WindowControls({ actions }: { actions: WindowControlActions }) {
 }
 
 export function ReferenceTopbar(props: ReferenceTopbarProps) {
-  const { page, standalone, overrideBadge, onBack, onOpenSettings, onStartDragging, windowActions } = props
+  const {
+    page,
+    standalone,
+    overrideBadge,
+    onBack,
+    onOpenSettings,
+    onOpenOverrides,
+    onStartDragging,
+    windowActions,
+  } = props
 
   const onPointerDown = React.useCallback((event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return
@@ -72,7 +82,7 @@ export function ReferenceTopbar(props: ReferenceTopbarProps) {
           data-launch-overrides-count={overrideBadge.count}
           title={overrideBadge.tooltip}
           aria-label={`查看当前 ${overrideBadge.count} 项非默认覆写`}
-          onClick={onOpenSettings}
+          onClick={onOpenOverrides}
         >
           {overrideBadge.label}
         </button>

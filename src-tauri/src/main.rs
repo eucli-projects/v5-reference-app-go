@@ -52,6 +52,7 @@ async fn pick_data_dir(
     app: tauri::AppHandle,
     state: tauri::State<'_, Arc<BackendState>>,
 ) -> Result<Option<DataDirStatus>, String> {
+    data_dir::ensure_data_dir_mutable(launch_config::current())?;
     let Some(path) = native_dialog::run_file_dialog(&app, |dialog| {
         dialog
             .set_title("选择 v5 reference Go 数据目录")

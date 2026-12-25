@@ -5,10 +5,15 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createDirectClient, isTauriRuntime, readDevEndpoint } from './directClient'
 import { AppFeedback, ToastProvider, useToast } from './feedback'
-import { buildTopbarOverrideBadge, collectActiveOverrides } from './launchOverrides'
+import {
+  buildTopbarOverrideBadge,
+  canPickDataDirInRuntime,
+  collectActiveOverrides,
+  isDataDirLockedByOverride,
+} from './launchOverrides'
 import { ReferenceTopbar } from './ReferenceTopbar'
 import { installOverlayScrollbar, OverlayScrollbarViewport } from './scrollbar'
-import { SettingsPage } from './SettingsPage'
+import { SettingsPage, type SettingsTab } from './SettingsPage'
 import {
   ThemeStyle,
   defaultColorThemeSettings,
@@ -47,6 +52,7 @@ function errorMessage(error: unknown, fallback: string): string {
 function AppShell() {
   const toast = useToast()
   const [page, setPage] = React.useState<'home' | 'settings'>('home')
+  const [settingsTab, setSettingsTab] = React.useState<SettingsTab>('overview')
   const [launchInfo, setLaunchInfo] = React.useState<FwLaunchInfo>(DEFAULT_LAUNCH_INFO)
   const [initialCommand, setInitialCommand] = React.useState<string | null>(null)
   const [runtimeCommand, setRuntimeCommand] = React.useState<string | null>(null)
@@ -248,7 +254,7 @@ function AppShell() {
   )
 
   const pickDataDir = React.useCallback(async () => {
-    if (!isTauriRuntime()) return
+    if (!isTauriRuntime() || isDataDirLockedByOverride(status)) return
     setBusy(true)
     try {
       const next = await invoke<DataDirStatus | null>('pick_data_dir')
@@ -262,7 +268,12 @@ function AppShell() {
     } finally {
       setBusy(false)
     }
-  }, [connect, refreshStatus])
+  }, [connect, refreshStatus, status])
+
+  const openOverridesPanel = React.useCallback(() => {
+    setSettingsTab('overview')
+    setPage('settings')
+  }, [])
 
   const restartBackend = React.useCallback(
     () => connect({ restartBackend: true, successMessage: '后台已重启并重新连接' }),
@@ -271,6 +282,7 @@ function AppShell() {
 
   const activeOverrides = collectActiveOverrides(launchInfo, status)
   const overrideBadge = buildTopbarOverrideBadge(activeOverrides)
+  const canPickDataDir = canPickDataDirInRuntime(isTauriRuntime(), status)
   const activeThemePreset = resolveColorThemePreview(themeSettings, themeDraft)
   const activeWallpaper = resolveActiveWallpaper(wallpaperSettings)
   const appStyle = activeWallpaper
@@ -299,6 +311,7 @@ function AppShell() {
           overrideBadge={overrideBadge}
           onBack={() => setPage('home')}
           onOpenSettings={() => setPage('settings')}
+          onOpenOverrides={openOverridesPanel}
           onStartDragging={() => currentAppWindow()?.startDragging()}
           windowActions={{
             minimize: () => currentAppWindow()?.minimize(),
@@ -310,6 +323,8 @@ function AppShell() {
         <div className="reference-content" data-area="content">
           {page === 'settings' ? (
             <SettingsPage
+              activeTab={settingsTab}
+              onTabChange={setSettingsTab}
               launchInfo={launchInfo}
               activeOverrides={activeOverrides}
               initialCommand={initialCommand}
@@ -339,7 +354,7 @@ function AppShell() {
         <AppFeedback
           phase={phase}
           connectionError={connectionError}
-          canPickDataDir={isTauriRuntime()}
+          canPickDataDir={canPickDataDir}
           onRetry={() => void restartBackend()}
           onPickDataDir={() => void pickDataDir()}
           onDismissConnectionError={() => setConnectionError(null)}

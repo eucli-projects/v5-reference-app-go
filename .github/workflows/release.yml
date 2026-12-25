@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build & Package Windows App
+    name: Test, Build & Package Windows App
     runs-on: windows-latest
 
     steps:
@@ -55,6 +55,56 @@ jobs:
         with:
           workspaces: src-tauri
 
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: latest
+          install-only: true
+
+      - name: Install verified gitleaks (Windows)
+        shell: pwsh
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tmp = Join-Path $env:RUNNER_TEMP "gitleaks-install"
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          $ver = $env:GITLEAKS_VERSION
+          $archive = "gitleaks_${ver}_windows_x64.zip"
+          $base = "https://github.com/gitleaks/gitleaks/releases/download/v${ver}"
+          Invoke-WebRequest -Uri "$base/$archive" -OutFile (Join-Path $tmp $archive)
+          Invoke-WebRequest -Uri "$base/gitleaks_${ver}_checksums.txt" -OutFile (Join-Path $tmp "checksums.txt")
+          $line = Get-Content (Join-Path $tmp "checksums.txt") | Where-Object { $_ -match "\s+\*?$archive$" } | Select-Object -First 1
+          if (-not $line) { throw "Missing checksum for $archive" }
+          $expected = ($line -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -Algorithm SHA256 -Path (Join-Path $tmp $archive)).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) { throw "Checksum mismatch for $archive" }
+          Expand-Archive -Path (Join-Path $tmp $archive) -DestinationPath $tmp -Force
+          $dest = Join-Path $env:RUNNER_TEMP "gitleaks"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Copy-Item -Path (Join-Path $tmp "gitleaks.exe") -Destination (Join-Path $dest "gitleaks.exe") -Force
+          Add-Content -Path $env:GITHUB_PATH -Value $dest
+          & (Join-Path $dest "gitleaks.exe") version
+
+      - name: Install verified edm (Windows)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dest = Join-Path $env:RUNNER_TEMP "edm"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $base = "https://github.com/eucli-projects/eucli-doc-manager/releases/latest/download"
+          $exe = Join-Path $dest "edm.exe"
+          $sums = Join-Path $dest "SHA256SUMS.txt"
+          Invoke-WebRequest -Uri "$base/edm.exe" -OutFile $exe
+          Invoke-WebRequest -Uri "$base/SHA256SUMS.txt" -OutFile $sums
+          $match = (Get-Content $sums | Where-Object { $_ -match '\s+\*?edm\.exe$' } | Select-Object -First 1)
+          if (-not $match) { throw "Missing SHA-256 entry for edm.exe" }
+          $expected = ($match -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) { throw "SHA-256 mismatch for edm.exe: expected=$expected actual=$actual" }
+          Add-Content -Path $env:GITHUB_PATH -Value $dest
+          & $exe --version
+
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
@@ -63,6 +113,9 @@ jobs:
 
       - name: Check version consistency
         run: go -C .dev-tools run ./cmd/run-actions --root .. version-check
+
+      - name: Run pre-release unit & contract tests (verify-unit)
+        run: go -C .dev-tools run ./cmd/run-actions --root .. verify-unit
 
       - name: Build & package raw Windows app ZIP
         run: go -C .dev-tools run ./cmd/run-actions --root .. package

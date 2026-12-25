@@ -44,6 +44,16 @@ pub(crate) enum LaunchOverrideSource {
     LaunchFile,
 }
 
+impl LaunchOverrideSource {
+    pub(crate) fn display_label(self) -> &'static str {
+        match self {
+            Self::Cli => "CLI 参数",
+            Self::Env => "环境变量",
+            Self::LaunchFile => "launch.local.json",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LaunchOverrideEntry {
