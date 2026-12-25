@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -72,5 +74,14 @@ func TestParseRuntimeConfigDefaultsPortToZeroAndRejectsInvalidValues(t *testing.
 		envPort: "500",
 	})); err == nil || !strings.Contains(err.Error(), envPort) {
 		t.Fatalf("expected invalid env port error, got %v", err)
+	}
+}
+
+func TestParseRuntimeConfigHelpFlagReturnsErrHelp(t *testing.T) {
+	for _, arg := range []string{"-h", "--help"} {
+		_, err := parseRuntimeConfig([]string{arg}, envLookupFromMap(nil))
+		if !errors.Is(err, flag.ErrHelp) {
+			t.Fatalf("expected flag.ErrHelp for %s, got %v", arg, err)
+		}
 	}
 }

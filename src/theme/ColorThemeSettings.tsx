@@ -33,6 +33,167 @@ type ColorThemeSettingsProps = {
   onCommitSettings: (next: ColorThemeSettings, toastMessage: string) => Promise<void> | void
 }
 
+function ThemePresetBadge({ presetId, dirty }: { presetId: string; dirty: boolean }) {
+  if (dirty) return <span className="reference-pill reference-pill-accent">未保存</span>
+  if (BUILTIN_COLOR_THEME_IDS.has(presetId)) return <span className="reference-pill">内置</span>
+  return <span className="reference-pill">自定义</span>
+}
+
+function ThemePresetList(props: {
+  presets: ColorThemePreset[]
+  selectedId: string
+  settings: ColorThemeSettings
+  draft: ColorThemeDraft | null
+  busy: boolean
+  onSelect: (presetId: string) => void
+}) {
+  const { presets, selectedId, settings, draft, busy, onSelect } = props
+  return (
+    <div className="reference-theme-list" role="listbox" aria-label="配色预设列表">
+      {presets.map(preset => {
+        const active = preset.id === selectedId
+        const presetDirty = isColorThemePresetDirty(settings, draft, preset.id)
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            role="option"
+            aria-selected={active}
+            data-theme-preset={preset.id}
+            className={`reference-theme-item${active ? ' is-active' : ''}`}
+            disabled={busy}
+            onClick={() => onSelect(preset.id)}
+          >
+            <span className="reference-theme-dots" aria-hidden="true">
+              <span style={{ background: preset.baseColors.background }} />
+              <span style={{ background: preset.baseColors.primary }} />
+              <span style={{ background: preset.baseColors.secondary }} />
+            </span>
+            <span className="reference-theme-item-name">{preset.name}</span>
+            <ThemePresetBadge presetId={preset.id} dirty={presetDirty} />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function ThemePresetEditor(props: {
+  selected: ColorThemePreset
+  dirty: boolean
+  isBuiltin: boolean
+  busy: boolean
+  onUpdate: (updater: (preset: ColorThemePreset) => ColorThemePreset) => void
+  onSave: () => void
+  onDiscard: () => void
+  onDelete: () => void
+}) {
+  const { selected, dirty, isBuiltin, busy, onUpdate, onSave, onDiscard, onDelete } = props
+  const parsedBorder = parseCssColor(selected.baseColors.border)
+  const borderAlphaPercent = parsedBorder ? Math.round(parsedBorder.a * 100) : 100
+
+  return (
+    <div className="reference-theme-editor">
+      <div className="reference-theme-editor-head">
+        <label className="reference-field reference-theme-name-field">
+          <span>预设名称</span>
+          <input
+            value={selected.name}
+            disabled={busy}
+            onChange={event => onUpdate(item => ({ ...item, name: event.target.value }))}
+          />
+        </label>
+
+        <div className="reference-field">
+          <span>明暗模式</span>
+          <div className="reference-segmented" role="group" aria-label="明暗模式">
+            {(['light', 'dark'] as ColorThemeMode[]).map(mode => (
+              <button
+                key={mode}
+                type="button"
+                className={`reference-segmented-btn${selected.mode === mode ? ' is-active' : ''}`}
+                disabled={busy}
+                onClick={() => onUpdate(item => ({ ...item, mode }))}
+              >
+                {mode === 'light' ? '浅色' : '深色'}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {selected.description ? <p className="reference-muted">{selected.description}</p> : null}
+
+      <div className="reference-swatch-grid">
+        {BASE_COLOR_KEYS.map(key => (
+          <ThemeColorSwatch
+            key={`${selected.id}:${key}`}
+            label={BASE_COLOR_LABELS[key]}
+            value={selected.baseColors[key]}
+            disabled={busy}
+            onChange={nextValue =>
+              onUpdate(item => ({
+                ...item,
+                baseColors: { ...item.baseColors, [key]: nextValue },
+              }))
+            }
+          />
+        ))}
+      </div>
+
+      {parsedBorder ? (
+        <div className="reference-theme-border-alpha">
+          <RangeSlider
+            label="边框透明度"
+            min={0}
+            max={100}
+            step={2}
+            value={borderAlphaPercent}
+            disabled={busy}
+            compact
+            formatValue={v => `${v}%`}
+            onChange={nextAlpha =>
+              onUpdate(item => ({
+                ...item,
+                baseColors: {
+                  ...item.baseColors,
+                  border: formatCssColor({ ...parsedBorder, a: nextAlpha / 100 }),
+                },
+              }))
+            }
+          />
+        </div>
+      ) : null}
+
+      <div className="reference-actions">
+        <button
+          type="button"
+          className="reference-btn is-primary"
+          disabled={busy || !dirty}
+          onClick={onSave}
+        >
+          {dirty ? '保存预设' : '已保存'}
+        </button>
+        {dirty ? (
+          <button type="button" className="reference-btn" disabled={busy} onClick={onDiscard}>
+            还原修改
+          </button>
+        ) : null}
+        {!isBuiltin ? (
+          <button
+            type="button"
+            className="reference-btn is-danger"
+            disabled={busy}
+            onClick={onDelete}
+          >
+            删除预设
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 export function ColorThemeSettings(props: ColorThemeSettingsProps) {
   const { settings, draft, busy, onDraftChange, onCommitSettings } = props
   const toast = useToast()
@@ -157,9 +318,6 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
 
   if (!selected) return null
 
-  const parsedBorder = parseCssColor(selected.baseColors.border)
-  const borderAlphaPercent = parsedBorder ? Math.round(parsedBorder.a * 100) : 100
-
   return (
     <div className="reference-settings-stack">
       <article className="reference-panel">
@@ -177,38 +335,14 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
 
         <div className="reference-theme-layout">
           <div className="reference-theme-sidebar">
-            <div className="reference-theme-list" role="listbox" aria-label="配色预设列表">
-              {activeDraft.presets.map(preset => {
-                const active = preset.id === selected.id
-                const presetDirty = isColorThemePresetDirty(settings, draft, preset.id)
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    data-theme-preset={preset.id}
-                    className={`reference-theme-item${active ? ' is-active' : ''}`}
-                    disabled={busy}
-                    onClick={() => handleSelectPreset(preset.id)}
-                  >
-                    <span className="reference-theme-dots" aria-hidden="true">
-                      <span style={{ background: preset.baseColors.background }} />
-                      <span style={{ background: preset.baseColors.primary }} />
-                      <span style={{ background: preset.baseColors.secondary }} />
-                    </span>
-                    <span className="reference-theme-item-name">{preset.name}</span>
-                    {presetDirty ? (
-                      <span className="reference-pill reference-pill-accent">未保存</span>
-                    ) : BUILTIN_COLOR_THEME_IDS.has(preset.id) ? (
-                      <span className="reference-pill">内置</span>
-                    ) : (
-                      <span className="reference-pill">自定义</span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+            <ThemePresetList
+              presets={activeDraft.presets}
+              selectedId={selected.id}
+              settings={settings}
+              draft={draft}
+              busy={busy}
+              onSelect={handleSelectPreset}
+            />
 
             <div className="reference-theme-sidebar-actions">
               <button type="button" className="reference-btn" onClick={handleAddPreset} disabled={busy}>
@@ -228,108 +362,16 @@ export function ColorThemeSettings(props: ColorThemeSettingsProps) {
             </div>
           </div>
 
-          <div className="reference-theme-editor">
-            <div className="reference-theme-editor-head">
-              <label className="reference-field reference-theme-name-field">
-                <span>预设名称</span>
-                <input
-                  value={selected.name}
-                  disabled={busy}
-                  onChange={event =>
-                    updateSelected(item => ({ ...item, name: event.target.value }))
-                  }
-                />
-              </label>
-
-              <div className="reference-field">
-                <span>明暗模式</span>
-                <div className="reference-segmented" role="group" aria-label="明暗模式">
-                  {(['light', 'dark'] as ColorThemeMode[]).map(mode => (
-                    <button
-                      key={mode}
-                      type="button"
-                      className={`reference-segmented-btn${selected.mode === mode ? ' is-active' : ''}`}
-                      disabled={busy}
-                      onClick={() => updateSelected(item => ({ ...item, mode }))}
-                    >
-                      {mode === 'light' ? '浅色' : '深色'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {selected.description ? (
-              <p className="reference-muted">{selected.description}</p>
-            ) : null}
-
-            <div className="reference-swatch-grid">
-              {BASE_COLOR_KEYS.map(key => (
-                <ThemeColorSwatch
-                  key={`${selected.id}:${key}`}
-                  label={BASE_COLOR_LABELS[key]}
-                  value={selected.baseColors[key]}
-                  disabled={busy}
-                  onChange={nextValue =>
-                    updateSelected(item => ({
-                      ...item,
-                      baseColors: { ...item.baseColors, [key]: nextValue },
-                    }))
-                  }
-                />
-              ))}
-            </div>
-
-            {parsedBorder ? (
-              <div className="reference-theme-border-alpha">
-                <RangeSlider
-                  label="边框透明度"
-                  min={0}
-                  max={100}
-                  step={2}
-                  value={borderAlphaPercent}
-                  disabled={busy}
-                  compact
-                  formatValue={v => `${v}%`}
-                  onChange={nextAlpha =>
-                    updateSelected(item => ({
-                      ...item,
-                      baseColors: {
-                        ...item.baseColors,
-                        border: formatCssColor({ ...parsedBorder, a: nextAlpha / 100 }),
-                      },
-                    }))
-                  }
-                />
-              </div>
-            ) : null}
-
-            <div className="reference-actions">
-              <button
-                type="button"
-                className="reference-btn is-primary"
-                disabled={busy || !dirty}
-                onClick={handleSavePreset}
-              >
-                {dirty ? '保存预设' : '已保存'}
-              </button>
-              {dirty ? (
-                <button type="button" className="reference-btn" disabled={busy} onClick={handleDiscardChanges}>
-                  还原修改
-                </button>
-              ) : null}
-              {!isBuiltin ? (
-                <button
-                  type="button"
-                  className="reference-btn is-danger"
-                  disabled={busy}
-                  onClick={handleDeleteCustom}
-                >
-                  删除预设
-                </button>
-              ) : null}
-            </div>
-          </div>
+          <ThemePresetEditor
+            selected={selected}
+            dirty={dirty}
+            isBuiltin={isBuiltin}
+            busy={busy}
+            onUpdate={updateSelected}
+            onSave={handleSavePreset}
+            onDiscard={handleDiscardChanges}
+            onDelete={handleDeleteCustom}
+          />
         </div>
       </article>
 

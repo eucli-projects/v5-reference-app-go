@@ -35,6 +35,79 @@ type DragState = {
   maxThumbTravel: number
 }
 
+function resolveOverlayStateClass(args: {
+  draggingAxis: ScrollAxis | null
+  pinned: boolean
+  fadeParity: 0 | 1 | null
+}): string {
+  if (args.draggingAxis !== null) return 'reference-scrollbar-dragging'
+  if (args.pinned) return 'reference-scrollbar-pinned'
+  if (args.fadeParity === 0) return 'reference-scrollbar-fade-a'
+  if (args.fadeParity === 1) return 'reference-scrollbar-fade-b'
+  return 'reference-scroll-area-hidden'
+}
+
+type ScrollAreaOverlayProps = {
+  metrics: ScrollMetrics
+  draggingAxis: ScrollAxis | null
+  overlayStateClass: string
+  onFadeEnd: (event: React.AnimationEvent<HTMLDivElement>) => void
+  onBeginDrag: (axis: ScrollAxis, event: React.PointerEvent<HTMLDivElement>) => void
+  onMoveDrag: (event: React.PointerEvent<HTMLDivElement>) => void
+  onEndDrag: (event: React.PointerEvent<HTMLDivElement>) => void
+}
+
+function ScrollAreaOverlay(props: ScrollAreaOverlayProps) {
+  const { metrics, draggingAxis, overlayStateClass, onFadeEnd, onBeginDrag, onMoveDrag, onEndDrag } = props
+  if (!metrics.canY && !metrics.canX) return null
+  return (
+    <div
+      className={`reference-scroll-area-overlay ${overlayStateClass}`}
+      onAnimationEnd={onFadeEnd}
+    >
+      {metrics.canY ? (
+        <div
+          className={`reference-scrollbar-thumb reference-scrollbar-thumb-y${draggingAxis === 'y' ? ' is-dragging' : ''}`}
+          role="scrollbar"
+          aria-orientation="vertical"
+          aria-label="纵向滚动条"
+          data-scrollbar-thumb="y"
+          style={{
+            top: `${metrics.yTop}px`,
+            right: `${SCROLL_EDGE_GAP}px`,
+            width: `${SCROLL_THUMB_THICKNESS}px`,
+            height: `${metrics.yHeight}px`,
+          }}
+          onPointerDown={event => onBeginDrag('y', event)}
+          onPointerMove={onMoveDrag}
+          onPointerUp={onEndDrag}
+          onPointerCancel={onEndDrag}
+        />
+      ) : null}
+
+      {metrics.canX ? (
+        <div
+          className={`reference-scrollbar-thumb reference-scrollbar-thumb-x${draggingAxis === 'x' ? ' is-dragging' : ''}`}
+          role="scrollbar"
+          aria-orientation="horizontal"
+          aria-label="横向滚动条"
+          data-scrollbar-thumb="x"
+          style={{
+            left: `${metrics.xLeft}px`,
+            bottom: `${SCROLL_EDGE_GAP}px`,
+            width: `${metrics.xWidth}px`,
+            height: `${SCROLL_THUMB_THICKNESS}px`,
+          }}
+          onPointerDown={event => onBeginDrag('x', event)}
+          onPointerMove={onMoveDrag}
+          onPointerUp={onEndDrag}
+          onPointerCancel={onEndDrag}
+        />
+      ) : null}
+    </div>
+  )
+}
+
 // 可选显式滚动容器：与全局自动悬浮滚动条共用 metrics 内核，
 // 零 useEffect、零定时器；视口标记 data-scrollbar="managed" 以免与全局浮层重复绘制。
 export function ScrollArea(props: ScrollAreaProps) {
@@ -179,17 +252,11 @@ export function ScrollArea(props: ScrollAreaProps) {
     }
   }
 
-  const pinned = hovered || draggingAxis !== null || alwaysVisible
-  const overlayStateClass =
-    draggingAxis !== null
-      ? 'reference-scrollbar-dragging'
-      : pinned
-        ? 'reference-scrollbar-pinned'
-        : fadeParity === 0
-          ? 'reference-scrollbar-fade-a'
-          : fadeParity === 1
-            ? 'reference-scrollbar-fade-b'
-            : 'reference-scroll-area-hidden'
+  const overlayStateClass = resolveOverlayStateClass({
+    draggingAxis,
+    pinned: hovered || draggingAxis !== null || alwaysVisible,
+    fadeParity,
+  })
   const rootStyle = thumbColor
     ? ({ '--reference-scrollbar-thumb': thumbColor } as React.CSSProperties)
     : undefined
@@ -220,52 +287,15 @@ export function ScrollArea(props: ScrollAreaProps) {
         {children}
       </div>
 
-      {metrics.canY || metrics.canX ? (
-        <div
-          className={`reference-scroll-area-overlay ${overlayStateClass}`}
-          onAnimationEnd={handleFadeEnd}
-        >
-          {metrics.canY ? (
-            <div
-              className={`reference-scrollbar-thumb reference-scrollbar-thumb-y${draggingAxis === 'y' ? ' is-dragging' : ''}`}
-              role="scrollbar"
-              aria-orientation="vertical"
-              aria-label="纵向滚动条"
-              data-scrollbar-thumb="y"
-              style={{
-                top: `${metrics.yTop}px`,
-                right: `${SCROLL_EDGE_GAP}px`,
-                width: `${SCROLL_THUMB_THICKNESS}px`,
-                height: `${metrics.yHeight}px`,
-              }}
-              onPointerDown={event => beginDrag('y', event)}
-              onPointerMove={moveDrag}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
-            />
-          ) : null}
-
-          {metrics.canX ? (
-            <div
-              className={`reference-scrollbar-thumb reference-scrollbar-thumb-x${draggingAxis === 'x' ? ' is-dragging' : ''}`}
-              role="scrollbar"
-              aria-orientation="horizontal"
-              aria-label="横向滚动条"
-              data-scrollbar-thumb="x"
-              style={{
-                left: `${metrics.xLeft}px`,
-                bottom: `${SCROLL_EDGE_GAP}px`,
-                width: `${metrics.xWidth}px`,
-                height: `${SCROLL_THUMB_THICKNESS}px`,
-              }}
-              onPointerDown={event => beginDrag('x', event)}
-              onPointerMove={moveDrag}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <ScrollAreaOverlay
+        metrics={metrics}
+        draggingAxis={draggingAxis}
+        overlayStateClass={overlayStateClass}
+        onFadeEnd={handleFadeEnd}
+        onBeginDrag={beginDrag}
+        onMoveDrag={moveDrag}
+        onEndDrag={endDrag}
+      />
     </div>
   )
 }

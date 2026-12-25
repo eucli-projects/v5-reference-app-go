@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   addInitScript,
   attachPageTarget,
@@ -28,7 +28,7 @@ import {
   setViewport,
   waitForCondition,
   waitForPageTarget,
-} from '../../common/localinst/index.mjs'
+} from '../../common/node-cdp/index.mjs'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..', '..', '..')
@@ -69,7 +69,7 @@ function parseSafeInt(raw, label, { min, max }) {
   return value
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const options = {
     seed: DEFAULT_SEED,
     steps: DEFAULT_STEPS,
@@ -110,7 +110,7 @@ function buildBackend(tempDir) {
   return backendExe
 }
 
-function mulberry32(seed) {
+export function mulberry32(seed) {
   let state = seed >>> 0
   return () => {
     state = (state + 0x6d2b79f5) >>> 0
@@ -682,11 +682,17 @@ async function main(argv) {
   return await runVerification(options)
 }
 
-main(process.argv.slice(2))
-  .then((code) => {
-    process.exitCode = code
-  })
-  .catch((error) => {
-    process.stderr.write(`[verify-ui-property] ${String(error?.message || error)}\n`)
-    process.exitCode = 2
-  })
+const isDirectRun =
+  process.argv[1] !== undefined &&
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
+
+if (isDirectRun) {
+  main(process.argv.slice(2))
+    .then((code) => {
+      process.exitCode = code
+    })
+    .catch((error) => {
+      process.stderr.write(`[verify-ui-property] ${String(error?.message || error)}\n`)
+      process.exitCode = 2
+    })
+}

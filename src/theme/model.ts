@@ -174,6 +174,63 @@ export function uniqueColorThemePresetName(baseName: string, usedNames: Readonly
   return cleanText(`${base} ${Date.now()}`, 40)
 }
 
+function upsertMaterializedPreset(args: {
+  normalizedTarget: ColorThemePreset
+  targetId: string
+  original: ColorThemePreset | undefined
+  nextCustom: ColorThemePreset[]
+  makeId: () => string
+}): ColorThemePreset {
+  const { normalizedTarget, targetId, original, nextCustom, makeId } = args
+  const usedNames = new Set<string>([
+    ...COLOR_THEME_BUILTIN_PRESETS.map(item => item.name),
+    ...nextCustom.map(item => item.name),
+  ])
+  if (!original) {
+    const created: ColorThemePreset = {
+      ...normalizedTarget,
+      id: makeId(),
+      name: uniqueColorThemePresetName(normalizedTarget.name, usedNames),
+    }
+    nextCustom.push(created)
+    return created
+  }
+  if (BUILTIN_COLOR_THEME_IDS.has(targetId)) {
+    const copied: ColorThemePreset = {
+      ...normalizedTarget,
+      id: makeId(),
+      name: uniqueColorThemePresetName(`${normalizedTarget.name} 副本`, usedNames),
+    }
+    nextCustom.push(copied)
+    return copied
+  }
+  const updated: ColorThemePreset = {
+    ...normalizedTarget,
+    id: targetId,
+    name: cleanText(normalizedTarget.name, 40) || original.name,
+  }
+  const idx = nextCustom.findIndex(item => item.id === targetId)
+  if (idx >= 0) nextCustom[idx] = updated
+  else nextCustom.push(updated)
+  return updated
+}
+
+function mergeUnrelatedDirtyDrafts(
+  nextDraft: ColorThemeDraft,
+  draft: ColorThemeDraft,
+  baseList: ColorThemePreset[],
+  savedTargetId: string,
+): void {
+  for (const preset of draft.presets) {
+    if (preset.id === savedTargetId) continue
+    const origin = baseList.find(item => item.id === preset.id)
+    if (origin && colorThemePresetsEqual(origin, preset)) continue
+    const idx = nextDraft.presets.findIndex(item => item.id === preset.id)
+    if (idx >= 0) nextDraft.presets[idx] = clonePreset(preset)
+    else nextDraft.presets.push(clonePreset(preset))
+  }
+}
+
 export function materializeColorThemePreset(
   settings: unknown,
   draft: ColorThemeDraft,
@@ -187,31 +244,14 @@ export function materializeColorThemePreset(
   const original = baseList.find(item => item.id === target.id)
   if (original && colorThemePresetsEqual(original, target)) return null
 
-  const normalizedTarget = normalizeColorThemePreset(target, target.id)
   const nextCustom = base.customPresets.map(clonePreset)
-  const usedNames = new Set<string>([
-    ...COLOR_THEME_BUILTIN_PRESETS.map(item => item.name),
-    ...nextCustom.map(item => item.name),
-  ])
-
-  let savedPreset: ColorThemePreset
-  if (!original) {
-    const savedId = makeId()
-    const name = uniqueColorThemePresetName(normalizedTarget.name, usedNames)
-    savedPreset = { ...normalizedTarget, id: savedId, name }
-    nextCustom.push(savedPreset)
-  } else if (BUILTIN_COLOR_THEME_IDS.has(target.id)) {
-    const savedId = makeId()
-    const name = uniqueColorThemePresetName(`${normalizedTarget.name} 副本`, usedNames)
-    savedPreset = { ...normalizedTarget, id: savedId, name }
-    nextCustom.push(savedPreset)
-  } else {
-    const idx = nextCustom.findIndex(item => item.id === target.id)
-    const name = cleanText(normalizedTarget.name, 40) || original.name
-    savedPreset = { ...normalizedTarget, id: target.id, name }
-    if (idx >= 0) nextCustom[idx] = savedPreset
-    else nextCustom.push(savedPreset)
-  }
+  const savedPreset = upsertMaterializedPreset({
+    normalizedTarget: normalizeColorThemePreset(target, target.id),
+    targetId: target.id,
+    original,
+    nextCustom,
+    makeId,
+  })
 
   const wasActive = base.activePresetId === target.id || draft.activePresetId === target.id
   const nextSettings = normalizeColorThemeSettings({
@@ -220,14 +260,7 @@ export function materializeColorThemePreset(
   })
 
   const nextDraft = cloneColorThemeDraft(nextSettings)
-  for (const preset of draft.presets) {
-    if (preset.id === target.id) continue
-    const origin = baseList.find(item => item.id === preset.id)
-    if (origin && colorThemePresetsEqual(origin, preset)) continue
-    const idx = nextDraft.presets.findIndex(item => item.id === preset.id)
-    if (idx >= 0) nextDraft.presets[idx] = clonePreset(preset)
-    else nextDraft.presets.push(clonePreset(preset))
-  }
+  mergeUnrelatedDirtyDrafts(nextDraft, draft, baseList, target.id)
   nextDraft.activePresetId = draft.activePresetId === target.id ? savedPreset.id : draft.activePresetId
   return { settings: nextSettings, draft: nextDraft, savedPreset }
 }

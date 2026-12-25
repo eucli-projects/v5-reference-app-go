@@ -38,6 +38,119 @@ type WallpaperSettingsProps = {
   onCommitSettings: (next: WallpaperSettingsModel, toastMessage?: string) => Promise<void> | void
 }
 
+function WallpaperPreviewBox(props: {
+  preset: WallpaperPreset | null
+  src: string
+  enabled: boolean
+  veilPercent: number
+  veilBlur: number
+}) {
+  const { preset, src, enabled, veilPercent, veilBlur } = props
+  const blurFilter = veilBlur > 0 ? `blur(${veilBlur}px)` : 'none'
+  return (
+    <div className="reference-wallpaper-preview" data-wallpaper-preview="true">
+      {preset && src ? (
+        <>
+          <img
+            className="reference-wallpaper-preview-img"
+            src={src}
+            alt="当前壁纸预览"
+            draggable={false}
+            style={{
+              objectPosition: `${preset.view.x}% ${preset.view.y}%`,
+              transform: `scale(${preset.view.scale * 1.05})`,
+              transformOrigin: `${preset.view.x}% ${preset.view.y}%`,
+            }}
+          />
+          {enabled ? (
+            <div
+              className="reference-wallpaper-preview-veil"
+              style={{
+                backgroundColor: `color-mix(in srgb, var(--reference-canvas) ${veilPercent}%, transparent)`,
+                backdropFilter: blurFilter,
+                WebkitBackdropFilter: blurFilter,
+              }}
+            />
+          ) : null}
+          <div className="reference-wallpaper-preview-badge">
+            {preset.name} · {preset.view.scale.toFixed(2)}×（{Math.round(preset.view.x)}% / {Math.round(preset.view.y)}%）
+            {enabled ? '' : ' · 未启用'}
+          </div>
+        </>
+      ) : (
+        <div className="reference-wallpaper-empty">添加壁纸后在此预览</div>
+      )}
+    </div>
+  )
+}
+
+function WallpaperSurfacePanel(props: {
+  surface: WallpaperSurfaceTuning
+  enabled: boolean
+  busy: boolean
+  onPreview: <K extends keyof WallpaperSurfaceTuning>(key: K, value: WallpaperSurfaceTuning[K]) => void
+  onCommit: <K extends keyof WallpaperSurfaceTuning>(key: K, value: WallpaperSurfaceTuning[K]) => void
+}) {
+  const { surface, enabled, busy, onPreview, onCommit } = props
+  return (
+    <article className="reference-panel">
+      <h2>表面融合调节</h2>
+      <p className="reference-muted">
+        {enabled
+          ? '白纱底色自动取自当前主题画布色，透明度越低越透出壁纸，磨砂度越大背景越柔和。'
+          : '启用壁纸后即可调节背景与顶栏的透明度和磨砂度。'}
+      </p>
+
+      <div className="reference-surface-tuning-grid">
+        <RangeSlider
+          label="背景白纱透明度"
+          min={WALLPAPER_VEIL_OPACITY_MIN}
+          max={WALLPAPER_VEIL_OPACITY_MAX}
+          step={1}
+          value={surface.veilOpacity}
+          disabled={busy || !enabled}
+          formatValue={v => `${v}%`}
+          onChange={v => onPreview('veilOpacity', v)}
+          onCommit={v => onCommit('veilOpacity', v)}
+        />
+        <RangeSlider
+          label="背景磨砂度"
+          min={WALLPAPER_VEIL_BLUR_MIN}
+          max={WALLPAPER_VEIL_BLUR_MAX}
+          step={1}
+          value={surface.veilBlur}
+          disabled={busy || !enabled}
+          formatValue={v => `${v}px`}
+          onChange={v => onPreview('veilBlur', v)}
+          onCommit={v => onCommit('veilBlur', v)}
+        />
+        <RangeSlider
+          label="顶栏透明度"
+          min={WALLPAPER_TOPBAR_OPACITY_MIN}
+          max={WALLPAPER_TOPBAR_OPACITY_MAX}
+          step={1}
+          value={surface.topbarOpacity}
+          disabled={busy || !enabled}
+          formatValue={v => `${v}%`}
+          onChange={v => onPreview('topbarOpacity', v)}
+          onCommit={v => onCommit('topbarOpacity', v)}
+        />
+        <RangeSlider
+          label="顶栏磨砂度"
+          min={WALLPAPER_TOPBAR_BLUR_MIN}
+          max={WALLPAPER_TOPBAR_BLUR_MAX}
+          step={1}
+          value={surface.topbarBlur}
+          disabled={busy || !enabled}
+          formatValue={v => `${v}px`}
+          onChange={v => onPreview('topbarBlur', v)}
+          onCommit={v => onCommit('topbarBlur', v)}
+        />
+      </div>
+    </article>
+  )
+}
+
 export function WallpaperSettings(props: WallpaperSettingsProps) {
   const { settings, client, busy, onPreviewSettings, onCommitSettings } = props
   const toast = useToast()
@@ -192,40 +305,13 @@ export function WallpaperSettings(props: WallpaperSettingsProps) {
           </label>
         </div>
 
-        <div className="reference-wallpaper-preview" data-wallpaper-preview="true">
-          {activePreset && activeSrc ? (
-            <>
-              <img
-                className="reference-wallpaper-preview-img"
-                src={activeSrc}
-                alt="当前壁纸预览"
-                draggable={false}
-                style={{
-                  objectPosition: `${activePreset.view.x}% ${activePreset.view.y}%`,
-                  transform: `scale(${activePreset.view.scale * 1.05})`,
-                  transformOrigin: `${activePreset.view.x}% ${activePreset.view.y}%`,
-                }}
-              />
-              {settings.enabled ? (
-                <div
-                  className="reference-wallpaper-preview-veil"
-                  style={{
-                    backgroundColor: `color-mix(in srgb, var(--reference-canvas) ${veilPercent}%, transparent)`,
-                    backdropFilter: settings.surface.veilBlur > 0 ? `blur(${settings.surface.veilBlur}px)` : 'none',
-                    WebkitBackdropFilter:
-                      settings.surface.veilBlur > 0 ? `blur(${settings.surface.veilBlur}px)` : 'none',
-                  }}
-                />
-              ) : null}
-              <div className="reference-wallpaper-preview-badge">
-                {activePreset.name} · {activePreset.view.scale.toFixed(2)}×（{Math.round(activePreset.view.x)}% / {Math.round(activePreset.view.y)}%）
-                {settings.enabled ? '' : ' · 未启用'}
-              </div>
-            </>
-          ) : (
-            <div className="reference-wallpaper-empty">添加壁纸后在此预览</div>
-          )}
-        </div>
+        <WallpaperPreviewBox
+          preset={activePreset}
+          src={activeSrc}
+          enabled={settings.enabled}
+          veilPercent={veilPercent}
+          veilBlur={settings.surface.veilBlur}
+        />
 
         <div className="reference-wallpaper-grid" role="listbox" aria-label="壁纸预设列表">
           {settings.presets.map(preset => (
@@ -267,61 +353,13 @@ export function WallpaperSettings(props: WallpaperSettingsProps) {
         </div>
       </article>
 
-      <article className="reference-panel">
-        <h2>表面融合调节</h2>
-        <p className="reference-muted">
-          {settings.enabled
-            ? '白纱底色自动取自当前主题画布色，透明度越低越透出壁纸，磨砂度越大背景越柔和。'
-            : '启用壁纸后即可调节背景与顶栏的透明度和磨砂度。'}
-        </p>
-
-        <div className="reference-surface-tuning-grid">
-          <RangeSlider
-            label="背景白纱透明度"
-            min={WALLPAPER_VEIL_OPACITY_MIN}
-            max={WALLPAPER_VEIL_OPACITY_MAX}
-            step={1}
-            value={settings.surface.veilOpacity}
-            disabled={busy || !settings.enabled}
-            formatValue={v => `${v}%`}
-            onChange={v => previewSurface('veilOpacity', v)}
-            onCommit={v => commitSurface('veilOpacity', v)}
-          />
-          <RangeSlider
-            label="背景磨砂度"
-            min={WALLPAPER_VEIL_BLUR_MIN}
-            max={WALLPAPER_VEIL_BLUR_MAX}
-            step={1}
-            value={settings.surface.veilBlur}
-            disabled={busy || !settings.enabled}
-            formatValue={v => `${v}px`}
-            onChange={v => previewSurface('veilBlur', v)}
-            onCommit={v => commitSurface('veilBlur', v)}
-          />
-          <RangeSlider
-            label="顶栏透明度"
-            min={WALLPAPER_TOPBAR_OPACITY_MIN}
-            max={WALLPAPER_TOPBAR_OPACITY_MAX}
-            step={1}
-            value={settings.surface.topbarOpacity}
-            disabled={busy || !settings.enabled}
-            formatValue={v => `${v}%`}
-            onChange={v => previewSurface('topbarOpacity', v)}
-            onCommit={v => commitSurface('topbarOpacity', v)}
-          />
-          <RangeSlider
-            label="顶栏磨砂度"
-            min={WALLPAPER_TOPBAR_BLUR_MIN}
-            max={WALLPAPER_TOPBAR_BLUR_MAX}
-            step={1}
-            value={settings.surface.topbarBlur}
-            disabled={busy || !settings.enabled}
-            formatValue={v => `${v}px`}
-            onChange={v => previewSurface('topbarBlur', v)}
-            onCommit={v => commitSurface('topbarBlur', v)}
-          />
-        </div>
-      </article>
+      <WallpaperSurfacePanel
+        surface={settings.surface}
+        enabled={settings.enabled}
+        busy={busy}
+        onPreview={previewSurface}
+        onCommit={commitSurface}
+      />
 
       {editorOpen && activePreset ? (
         <WallpaperViewEditorDialog

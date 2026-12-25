@@ -16,7 +16,7 @@ import {
   terminateProcessTree,
   waitForCondition,
   waitForPortClosed,
-} from '../common/localinst/index.mjs'
+} from '../common/node-cdp/index.mjs'
 import { DEFAULT_SCHEMA_SUBDIR, withSchemaGuard } from './schema-guard.mjs'
 
 const APP_NAME = 'v5-reference-app-go'
@@ -28,8 +28,7 @@ const IS_WINDOWS = process.platform === 'win32'
 const APP_EXE_NAME = 'v5-reference-app-go.exe'
 const BACKEND_EXE_NAME = 'v5-reference-app-go-backend.exe'
 const DEFAULT_DEV_PACKAGE_REL = path.join('dist-app', 'v5-windows-dev', 'package')
-const TESTDATA_CLI_REL = path.join('.dev-tools', 'eucli-testdata', 'cli.mjs')
-const TESTDATA_MANIFEST_FILE = '.testdata-manifest.json'
+const TESTDATA_MANIFEST_FILE = '.eucli-testdata.json'
 const APP_PAGE_URL_PREFIXES = ['http://tauri.localhost', 'http://127.0.0.1']
 
 const HOST_ENV_BLOCKLIST = new Set([
@@ -200,12 +199,24 @@ function seedClientDataDir(clientDataDir, options, repoRoot) {
     return
   }
 
-  const cliPath = path.join(repoRoot, TESTDATA_CLI_REL)
   const hasManifest = fs.existsSync(path.join(clientDataDir, TESTDATA_MANIFEST_FILE))
-  const args = [cliPath, 'generate', '--out', clientDataDir, '--preset', options.preset, '--json']
+  const args = [
+    '-C',
+    '.dev-tools',
+    'run',
+    './cmd/eucli-testdata',
+    'generate',
+    '--out',
+    clientDataDir,
+    '--repo-root',
+    repoRoot,
+    '--preset',
+    options.preset,
+    '--json',
+  ]
   if (hasManifest) args.push('--reset')
 
-  const result = spawnSync(process.execPath, args, {
+  const result = spawnSync('go', args, {
     cwd: repoRoot,
     encoding: 'utf8',
     windowsHide: true,

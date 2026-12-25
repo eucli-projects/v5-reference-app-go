@@ -85,81 +85,100 @@ export function colorThemeSignature(preset: Pick<ColorThemePreset, 'mode' | 'bas
   return parts.join('\u0000')
 }
 
-export function deriveThemeTokens(base: BaseColors, mode: ColorThemeMode): ThemeTokens {
+type ModeProfile = {
+  surfaceMutedMix: number
+  surfaceStrongMix: number
+  toolbarAlpha: number
+  textMutedAlpha: number
+  accentHoverTarget: string
+  accentSoftAlpha: number
+  accentRingAlpha: number
+  secondarySoftAlpha: number
+  hoverBgAlpha: number
+  tabHoverBgAlpha: number
+  successSoftAlpha: number
+  warningSoftAlpha: number
+  dangerSoftAlpha: number
+  sliderTrackAlpha: number
+  cardShadowAlpha: number
+  shadowSoftAlpha: number
+  shadowStrongAlpha: number
+  overlayBackdropAlpha: number
+  toastShadowAlpha: number
+}
+
+const MODE_PROFILES: Record<ColorThemeMode, ModeProfile> = {
+  dark: {
+    surfaceMutedMix: 0.08,
+    surfaceStrongMix: 0.14,
+    toolbarAlpha: 0.09,
+    textMutedAlpha: 0.68,
+    accentHoverTarget: '#ffffff',
+    accentSoftAlpha: 0.22,
+    accentRingAlpha: 0.42,
+    secondarySoftAlpha: 0.2,
+    hoverBgAlpha: 0.08,
+    tabHoverBgAlpha: 0.1,
+    successSoftAlpha: 0.2,
+    warningSoftAlpha: 0.2,
+    dangerSoftAlpha: 0.2,
+    sliderTrackAlpha: 0.22,
+    cardShadowAlpha: 0.24,
+    shadowSoftAlpha: 0.32,
+    shadowStrongAlpha: 0.48,
+    overlayBackdropAlpha: 0.64,
+    toastShadowAlpha: 0.46,
+  },
+  light: {
+    surfaceMutedMix: 0.045,
+    surfaceStrongMix: 0.08,
+    toolbarAlpha: 0.05,
+    textMutedAlpha: 0.62,
+    accentHoverTarget: '#000000',
+    accentSoftAlpha: 0.13,
+    accentRingAlpha: 0.32,
+    secondarySoftAlpha: 0.12,
+    hoverBgAlpha: 0.05,
+    tabHoverBgAlpha: 0.065,
+    successSoftAlpha: 0.13,
+    warningSoftAlpha: 0.14,
+    dangerSoftAlpha: 0.12,
+    sliderTrackAlpha: 0.14,
+    cardShadowAlpha: 0.055,
+    shadowSoftAlpha: 0.1,
+    shadowStrongAlpha: 0.2,
+    overlayBackdropAlpha: 0.42,
+    toastShadowAlpha: 0.24,
+  },
+}
+
+function deriveBorderStrong(base: BaseColors): string {
+  const parsedBorder = parseCssColor(base.border)
+  const borderAlpha = parsedBorder?.a ?? 0
+  return withAlpha(
+    parsedBorder ? base.border : base.text,
+    borderAlpha <= 0.001 ? 0 : Math.min(1, borderAlpha * 1.45),
+  )
+}
+
+function deriveToastTokens(base: BaseColors, mode: ColorThemeMode, profile: ModeProfile) {
   const isDark = mode === 'dark'
-  const text = ensureContrast(base.text, base.background, mode, 4.5)
-  const textOnAccent = pickReadableOn(base.primary)
-  const surfaceMuted = isDark
-    ? mixColors(base.surface, base.text, 0.08)
-    : mixColors(base.surface, base.text, 0.045)
-  const surfaceStrong = isDark
-    ? mixColors(base.surface, base.text, 0.14)
-    : mixColors(base.surface, base.text, 0.08)
   const toastBg = isDark
     ? withAlpha(mixColors(base.surface, base.text, 0.16), 0.96)
     : withAlpha(mixColors(base.text, '#000000', 0.15), 0.94)
   const toastText = pickReadableOn(toastBg)
-  const toastErrorBg = withAlpha(isDark ? adjustLightness(base.danger, -0.22) : adjustLightness(base.danger, -0.14), 0.96)
+  const toastErrorBg = withAlpha(adjustLightness(base.danger, isDark ? -0.22 : -0.14), 0.96)
   const toastErrorText = pickReadableOn(toastErrorBg)
   const toastSuccessIcon = ensureContrast(isDark ? base.success : adjustLightness(base.success, 0.24), toastBg, 'dark', 3)
   const toastInfoIcon = ensureContrast(isDark ? base.primary : adjustLightness(base.primary, 0.28), toastBg, 'dark', 3)
   const toastWarningIcon = ensureContrast(isDark ? base.warning : adjustLightness(base.warning, 0.22), toastBg, 'dark', 3)
   const toastErrorIcon = ensureContrast(adjustLightness(base.danger, 0.34), toastErrorBg, 'dark', 3)
 
-  const parsedBorder = parseCssColor(base.border)
-  const borderAlpha = parsedBorder?.a ?? 0
-  const borderStrong = withAlpha(
-    parsedBorder ? base.border : base.text,
-    borderAlpha <= 0.001 ? 0 : Math.min(1, borderAlpha * 1.45),
-  )
-
   return {
-    canvas: base.background,
-    surface: base.surface,
-    surfaceMuted,
-    surfaceStrong,
-    topbar: base.surface,
-    toolbar: withAlpha(base.text, isDark ? 0.09 : 0.05),
-    codeBg: base.surfaceCode,
-    codeText: pickReadableOn(base.surfaceCode),
-    text,
-    textMuted: withAlpha(text, isDark ? 0.68 : 0.62),
-    textOnAccent,
-    border: base.border,
-    borderStrong,
-    accent: base.primary,
-    accentHover: mixColors(base.primary, isDark ? '#ffffff' : '#000000', 0.16),
-    accentSoft: withAlpha(base.primary, isDark ? 0.22 : 0.13),
-    accentRing: withAlpha(base.primary, isDark ? 0.42 : 0.32),
-    secondary: base.secondary,
-    secondarySoft: withAlpha(base.secondary, isDark ? 0.2 : 0.12),
-    hoverBg: withAlpha(base.text, isDark ? 0.08 : 0.05),
-    tabHoverBg: withAlpha(base.text, isDark ? 0.1 : 0.065),
-    inputBg: surfaceMuted,
-    inputFocusBg: base.surface,
-    inputFocusBorder: withAlpha(base.primary, 0.45),
-    controlText: withAlpha(text, 0.78),
-    disabledText: withAlpha(text, 0.4),
-    closeHoverBg: base.danger,
-    closeHoverText: pickReadableOn(base.danger),
-    success: ensureContrast(base.success, base.surface, mode, 3),
-    successSoft: withAlpha(base.success, isDark ? 0.2 : 0.13),
-    warning: ensureContrast(base.warning, base.surface, mode, 3),
-    warningSoft: withAlpha(base.warning, isDark ? 0.2 : 0.14),
-    danger: ensureContrast(base.danger, base.surface, mode, 3),
-    dangerSoft: withAlpha(base.danger, isDark ? 0.2 : 0.12),
-    scrollbarThumb: base.primary,
-    sliderTrack: withAlpha(base.text, isDark ? 0.22 : 0.14),
-    sliderThumbBorder: base.surface,
-    sliderThumbInner: withAlpha(textOnAccent, 0.88),
-    cardShadow: formatShadow(base.text, isDark ? 0.24 : 0.055, 16, 0, 0, 4),
-    shadowSoft: formatShadow(base.text, isDark ? 0.32 : 0.1, 20, 0, 0, 8),
-    shadowStrong: formatShadow(base.text, isDark ? 0.48 : 0.2, 34, 0, 0, 14),
-    overlayBackdrop: withAlpha(isDark ? '#000000' : base.text, isDark ? 0.64 : 0.42),
     toastBg,
     toastText,
     toastBorder: withAlpha(toastText, 0.16),
-    toastShadow: formatShadow(base.text, isDark ? 0.46 : 0.24, 28, 0, 0, 10),
+    toastShadow: formatShadow(base.text, profile.toastShadowAlpha, 28, 0, 0, 10),
     toastWarningBorder: withAlpha(base.warning, 0.42),
     toastErrorBg,
     toastErrorText,
@@ -176,6 +195,61 @@ export function deriveThemeTokens(base: BaseColors, mode: ColorThemeMode): Theme
     toastCloseText: withAlpha(toastText, 0.86),
     toastRingTrack: withAlpha(toastText, 0.24),
     toastFocusRing: withAlpha(toastText, 0.55),
+  }
+}
+
+export function deriveThemeTokens(base: BaseColors, mode: ColorThemeMode): ThemeTokens {
+  const profile = MODE_PROFILES[mode]
+  const text = ensureContrast(base.text, base.background, mode, 4.5)
+  const textOnAccent = pickReadableOn(base.primary)
+  const surfaceMuted = mixColors(base.surface, base.text, profile.surfaceMutedMix)
+  const surfaceStrong = mixColors(base.surface, base.text, profile.surfaceStrongMix)
+  const overlayBase = mode === 'dark' ? '#000000' : base.text
+
+  return {
+    canvas: base.background,
+    surface: base.surface,
+    surfaceMuted,
+    surfaceStrong,
+    topbar: base.surface,
+    toolbar: withAlpha(base.text, profile.toolbarAlpha),
+    codeBg: base.surfaceCode,
+    codeText: pickReadableOn(base.surfaceCode),
+    text,
+    textMuted: withAlpha(text, profile.textMutedAlpha),
+    textOnAccent,
+    border: base.border,
+    borderStrong: deriveBorderStrong(base),
+    accent: base.primary,
+    accentHover: mixColors(base.primary, profile.accentHoverTarget, 0.16),
+    accentSoft: withAlpha(base.primary, profile.accentSoftAlpha),
+    accentRing: withAlpha(base.primary, profile.accentRingAlpha),
+    secondary: base.secondary,
+    secondarySoft: withAlpha(base.secondary, profile.secondarySoftAlpha),
+    hoverBg: withAlpha(base.text, profile.hoverBgAlpha),
+    tabHoverBg: withAlpha(base.text, profile.tabHoverBgAlpha),
+    inputBg: surfaceMuted,
+    inputFocusBg: base.surface,
+    inputFocusBorder: withAlpha(base.primary, 0.45),
+    controlText: withAlpha(text, 0.78),
+    disabledText: withAlpha(text, 0.4),
+    closeHoverBg: base.danger,
+    closeHoverText: pickReadableOn(base.danger),
+    success: ensureContrast(base.success, base.surface, mode, 3),
+    successSoft: withAlpha(base.success, profile.successSoftAlpha),
+    warning: ensureContrast(base.warning, base.surface, mode, 3),
+    warningSoft: withAlpha(base.warning, profile.warningSoftAlpha),
+    danger: ensureContrast(base.danger, base.surface, mode, 3),
+    dangerSoft: withAlpha(base.danger, profile.dangerSoftAlpha),
+    scrollbarThumb: base.primary,
+    sliderTrack: withAlpha(base.text, profile.sliderTrackAlpha),
+    sliderThumbBorder: base.surface,
+    sliderThumbInner: withAlpha(textOnAccent, 0.88),
+    cardShadow: formatShadow(base.text, profile.cardShadowAlpha, 16, 0, 0, 4),
+    shadowSoft: formatShadow(base.text, profile.shadowSoftAlpha, 20, 0, 0, 8),
+    shadowStrong: formatShadow(base.text, profile.shadowStrongAlpha, 34, 0, 0, 14),
+    overlayBackdrop: withAlpha(overlayBase, profile.overlayBackdropAlpha),
+    ...deriveToastTokens(base, mode, profile),
   }
 }
 

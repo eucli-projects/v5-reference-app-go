@@ -246,6 +246,60 @@ function makeCargoLockTarget(root, filePath, packageName) {
   }
 }
 
+function readTemplateSelfVersion(text, label) {
+  let parsed
+  try {
+    parsed = JSON.parse(text)
+  } catch (error) {
+    fail(`${label}: JSON 解析失败: ${error?.message || error}`)
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) fail(`${label}: 顶层必须是 JSON 对象`)
+  if (!parsed.self || typeof parsed.self !== 'object' || Array.isArray(parsed.self)) {
+    fail(`${label}: 缺少 self 对象`)
+  }
+  if (typeof parsed.self.version !== 'string') fail(`${label}: self.version 必须存在且是字符串`)
+  const parsedVersion = assertSemverStrict(parsed.self.version, `${label}.self.version`).text
+
+  const matches = jsonVersionLineMatches(text)
+  if (matches.length !== 1) fail(`${label}: self.version 行必须唯一，当前找到 ${matches.length} 个`)
+  const lineVersion = assertSemverStrict(matches[0].match[1], `${label}.self.version`).text
+  if (lineVersion !== parsedVersion) fail(`${label}: version 行与 JSON self.version 不一致`)
+  return parsedVersion
+}
+
+function updateTemplateSelfVersion(text, newVersion, label) {
+  readTemplateSelfVersion(text, label)
+  const matches = jsonVersionLineMatches(text)
+  if (matches.length !== 1) fail(`${label}: self.version 行必须唯一，当前找到 ${matches.length} 个`)
+
+  const lines = text.split(/\r?\n/)
+  const index = matches[0].index
+  lines[index] = lines[index].replace(/("version"\s*:\s*)"[^"]*"/, `$1"${newVersion}"`)
+  const updated = lines.join('\n')
+  const updatedVersion = readTemplateSelfVersion(updated, label)
+  if (updatedVersion !== newVersion) fail(`${label}: 更新后 self.version 校验失败`)
+  return preserveNewline(text, updated)
+}
+
+function makeTemplateSelfTarget(root, filePath) {
+  const label = relLabel(root, filePath)
+  return {
+    label,
+    filePath,
+    readVersion: text => readTemplateSelfVersion(text, label),
+    updateText: (text, newVersion) => updateTemplateSelfVersion(text, newVersion, label),
+  }
+}
+
+async function readOptionalTemplateManifest(filePath) {
+  try {
+    return await fs.readFile(filePath, 'utf8')
+  } catch (error) {
+    if (error?.code === 'ENOENT') return null
+    throw error
+  }
+}
+
 export async function createV5AppVersionPlan(appDirArg = rootDir) {
   const appDir = path.resolve(appDirArg)
   await assertRequiredDir(appDir, appDir)
@@ -255,21 +309,38 @@ export async function createV5AppVersionPlan(appDirArg = rootDir) {
   const tauriDevConfPath = path.join(appDir, 'src-tauri', 'tauri.conf.dev.json')
   const cargoTomlPath = path.join(appDir, 'src-tauri', 'Cargo.toml')
   const cargoLockPath = path.join(appDir, 'src-tauri', 'Cargo.lock')
+  const templateManifestPath = path.join(appDir, 'eucli-templates.json')
 
   const cargoLabel = relLabel(appDir, cargoTomlPath)
   const cargoTomlText = await readRequiredText(cargoTomlPath, cargoLabel)
   const cargoPackage = readCargoPackage(cargoTomlText, cargoLabel)
 
+  const targets = [
+    makeJsonTarget(appDir, packageJsonPath),
+    makeJsonTarget(appDir, tauriConfPath),
+    makeJsonTarget(appDir, tauriDevConfPath),
+    makeCargoTomlTarget(appDir, cargoTomlPath),
+    makeCargoLockTarget(appDir, cargoLockPath, cargoPackage.name),
+  ]
+
+  const templateManifestText = await readOptionalTemplateManifest(templateManifestPath)
+  if (templateManifestText !== null) {
+    const templateLabel = relLabel(appDir, templateManifestPath)
+    let parsed
+    try {
+      parsed = JSON.parse(templateManifestText)
+    } catch (error) {
+      fail(`${templateLabel}: JSON 解析失败: ${error?.message || error}`)
+    }
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.hasOwn(parsed, 'self') && parsed.self !== null) {
+      targets.push(makeTemplateSelfTarget(appDir, templateManifestPath))
+    }
+  }
+
   return {
     appDir,
     cargoPackageName: cargoPackage.name,
-    targets: [
-      makeJsonTarget(appDir, packageJsonPath),
-      makeJsonTarget(appDir, tauriConfPath),
-      makeJsonTarget(appDir, tauriDevConfPath),
-      makeCargoTomlTarget(appDir, cargoTomlPath),
-      makeCargoLockTarget(appDir, cargoLockPath, cargoPackage.name),
-    ],
+    targets,
   }
 }
 

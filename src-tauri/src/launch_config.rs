@@ -8,7 +8,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub(crate) const LAUNCH_CONFIG_FILE: &str = "launch.local.json";
 pub(crate) const WEBVIEW2_USER_DATA_FOLDER_ENV: &str = "WEBVIEW2_USER_DATA_FOLDER";
@@ -36,12 +36,45 @@ struct LaunchConfigFile {
     cdp_port: Option<u16>,
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum LaunchOverrideSource {
+    Cli,
+    Env,
+    LaunchFile,
+}
+
+impl LaunchOverrideSource {
+    pub(crate) fn display_label(self) -> &'static str {
+        match self {
+            Self::Cli => "CLI 参数",
+            Self::Env => "环境变量",
+            Self::LaunchFile => "launch.local.json",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LaunchOverrideEntry {
+    pub(crate) key: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) value: String,
+    pub(crate) source: LaunchOverrideSource,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ResolvedOverride<T> {
+    value: T,
+    source: LaunchOverrideSource,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LaunchConfig {
-    instance: Option<String>,
-    data_dir: Option<PathBuf>,
-    backend_port: Option<u16>,
-    cdp_port: Option<u16>,
+    instance: Option<ResolvedOverride<String>>,
+    data_dir: Option<ResolvedOverride<PathBuf>>,
+    backend_port: Option<ResolvedOverride<u16>>,
+    cdp_port: Option<ResolvedOverride<u16>>,
 }
 
 #[derive(Debug, Default)]
@@ -76,27 +109,91 @@ pub(crate) fn current() -> &'static LaunchConfig {
 
 impl LaunchConfig {
     pub(crate) fn instance(&self) -> Option<&str> {
-        self.instance.as_deref()
+        self.instance.as_ref().map(|item| item.value.as_str())
     }
 
     /// 有实例名时在基础标识后追加实例名，单实例锁因此按实例区分。
     pub(crate) fn desktop_identifier(&self, base: &str) -> String {
-        match &self.instance {
+        match self.instance() {
             Some(instance) => format!("{base}.{instance}"),
             None => base.to_string(),
         }
     }
 
     pub(crate) fn data_dir_override(&self) -> Option<&Path> {
-        self.data_dir.as_deref()
+        self.data_dir.as_ref().map(|item| item.value.as_path())
+    }
+
+    pub(crate) fn data_dir_override_source(&self) -> Option<LaunchOverrideSource> {
+        self.data_dir.as_ref().map(|item| item.source)
     }
 
     pub(crate) fn backend_port(&self) -> Option<u16> {
-        self.backend_port
+        self.backend_port.as_ref().map(|item| item.value)
     }
 
     pub(crate) fn cdp_port(&self) -> Option<u16> {
-        self.cdp_port
+        self.cdp_port.as_ref().map(|item| item.value)
+    }
+
+    /// 返回当前生效的全部非默认启动覆写项（按固定顺序，含取值与来源）。
+    pub(crate) fn active_overrides(&self) -> Vec<LaunchOverrideEntry> {
+        let mut entries = Vec::new();
+        if let Some(item) = &self.instance {
+            entries.push(LaunchOverrideEntry {
+                key: "instance",
+                label: "实例标识",
+                value: item.value.clone(),
+                source: item.source,
+            });
+        }
+        if let Some(item) = &self.data_dir {
+            entries.push(LaunchOverrideEntry {
+                key: "dataDirOverride",
+                label: "实例数据根目录",
+                value: item.value.display().to_string(),
+                source: item.source,
+            });
+        }
+        if let Some(item) = &self.backend_port {
+            entries.push(LaunchOverrideEntry {
+                key: "backendPort",
+                label: "侧车端口",
+                value: item.value.to_string(),
+                source: item.source,
+            });
+        }
+        if let Some(item) = &self.cdp_port {
+            entries.push(LaunchOverrideEntry {
+                key: "cdpPort",
+                label: "CDP 调试端口",
+                value: item.value.to_string(),
+                source: item.source,
+            });
+        }
+        entries
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_override_for_test(
+        instance: Option<&str>,
+        data_dir: Option<&Path>,
+        backend_port: Option<u16>,
+        cdp_port: Option<u16>,
+        source: LaunchOverrideSource,
+    ) -> Self {
+        Self {
+            instance: instance.map(|value| ResolvedOverride {
+                value: value.to_string(),
+                source,
+            }),
+            data_dir: data_dir.map(|value| ResolvedOverride {
+                value: value.to_path_buf(),
+                source,
+            }),
+            backend_port: backend_port.map(|value| ResolvedOverride { value, source }),
+            cdp_port: cdp_port.map(|value| ResolvedOverride { value, source }),
+        }
     }
 
     /// 实例根目录：指定了数据目录就用它，否则以程序本体为锚。
@@ -162,14 +259,31 @@ where
     let cli = parse_cli_overrides(cli_args)?;
 
     Ok(LaunchConfig {
-        instance: cli.instance.or(env_instance).or(file_cfg.instance),
-        data_dir: cli.data_dir.or(env_data_dir).or(file_cfg.data_dir),
-        backend_port: cli
-            .backend_port
-            .or(env_backend_port)
-            .or(file_cfg.backend_port),
-        cdp_port: cli.cdp_port.or(env_cdp_port).or(file_cfg.cdp_port),
+        instance: pick_override(cli.instance, env_instance, file_cfg.instance),
+        data_dir: pick_override(cli.data_dir, env_data_dir, file_cfg.data_dir),
+        backend_port: pick_override(cli.backend_port, env_backend_port, file_cfg.backend_port),
+        cdp_port: pick_override(cli.cdp_port, env_cdp_port, file_cfg.cdp_port),
     })
+}
+
+fn pick_override<T>(
+    cli: Option<T>,
+    env: Option<T>,
+    file: Option<ResolvedOverride<T>>,
+) -> Option<ResolvedOverride<T>> {
+    if let Some(value) = cli {
+        return Some(ResolvedOverride {
+            value,
+            source: LaunchOverrideSource::Cli,
+        });
+    }
+    if let Some(value) = env {
+        return Some(ResolvedOverride {
+            value,
+            source: LaunchOverrideSource::Env,
+        });
+    }
+    file
 }
 
 fn parse_cli_overrides(args: &[String]) -> Result<CliOverrides, String> {
@@ -220,19 +334,31 @@ fn parse(text: &str) -> Result<LaunchConfig, String> {
     }
     let instance = match file.instance {
         None => None,
-        Some(raw) => Some(validate_instance(&raw, "instance")?),
+        Some(raw) => Some(ResolvedOverride {
+            value: validate_instance(&raw, "instance")?,
+            source: LaunchOverrideSource::LaunchFile,
+        }),
     };
     let data_dir = match file.data_dir {
         None => None,
-        Some(raw) => Some(validate_data_dir(&raw, "dataDir")?),
+        Some(raw) => Some(ResolvedOverride {
+            value: validate_data_dir(&raw, "dataDir")?,
+            source: LaunchOverrideSource::LaunchFile,
+        }),
     };
     let backend_port = match file.backend_port {
         None => None,
-        Some(port) => Some(validate_backend_port(port, "backendPort")?),
+        Some(port) => Some(ResolvedOverride {
+            value: validate_backend_port(port, "backendPort")?,
+            source: LaunchOverrideSource::LaunchFile,
+        }),
     };
     let cdp_port = match file.cdp_port {
         None => None,
-        Some(port) => Some(validate_cdp_port(port, "cdpPort")?),
+        Some(port) => Some(ResolvedOverride {
+            value: validate_cdp_port(port, "cdpPort")?,
+            source: LaunchOverrideSource::LaunchFile,
+        }),
     };
     Ok(LaunchConfig {
         instance,
@@ -383,17 +509,7 @@ mod tests {
         };
 
         // Env beats launch.local.json
-        let env_wins = resolve_from(
-            LaunchConfig {
-                instance: file_cfg.instance.clone(),
-                data_dir: file_cfg.data_dir.clone(),
-                backend_port: file_cfg.backend_port,
-                cdp_port: file_cfg.cdp_port,
-            },
-            env_map,
-            &[],
-        )
-        .unwrap();
+        let env_wins = resolve_from(file_cfg.clone(), env_map, &[]).unwrap();
         assert_eq!(env_wins.instance(), Some("env-inst"));
         assert_eq!(env_wins.data_dir_override(), Some(Path::new(&env_dir)));
         assert_eq!(env_wins.backend_port(), Some(20011));
@@ -420,6 +536,65 @@ mod tests {
         assert_eq!(cli_wins.data_dir_override(), Some(Path::new(&cli_dir)));
         assert_eq!(cli_wins.backend_port(), Some(20012));
         assert_eq!(cli_wins.cdp_port(), Some(20112));
+    }
+
+    #[test]
+    fn active_overrides_tracks_each_winning_source_and_stays_empty_on_default() {
+        assert!(LaunchConfig::default().active_overrides().is_empty());
+
+        let file_dir = sample_abs_path("from-file");
+        let env_dir = sample_abs_path("from-env");
+        let file_cfg = parse(
+            &serde_json::json!({
+                "instance": "file-inst",
+                "dataDir": file_dir,
+                "backendPort": 20010,
+                "cdpPort": 20110,
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let mixed = resolve_from(
+            file_cfg,
+            |key| match key {
+                ENV_DATA_DIR => Some(env_dir.clone()),
+                _ => None,
+            },
+            &["--instance".to_string(), "cli-inst".to_string()],
+        )
+        .unwrap();
+
+        let overrides = mixed.active_overrides();
+        assert_eq!(
+            overrides,
+            vec![
+                LaunchOverrideEntry {
+                    key: "instance",
+                    label: "实例标识",
+                    value: "cli-inst".to_string(),
+                    source: LaunchOverrideSource::Cli,
+                },
+                LaunchOverrideEntry {
+                    key: "dataDirOverride",
+                    label: "实例数据根目录",
+                    value: env_dir,
+                    source: LaunchOverrideSource::Env,
+                },
+                LaunchOverrideEntry {
+                    key: "backendPort",
+                    label: "侧车端口",
+                    value: "20010".to_string(),
+                    source: LaunchOverrideSource::LaunchFile,
+                },
+                LaunchOverrideEntry {
+                    key: "cdpPort",
+                    label: "CDP 调试端口",
+                    value: "20110".to_string(),
+                    source: LaunchOverrideSource::LaunchFile,
+                },
+            ]
+        );
     }
 
     #[test]
@@ -516,12 +691,13 @@ mod tests {
         sanitize_webview_env();
         assert_eq!(std::env::var_os(WEBVIEW2_USER_DATA_FOLDER_ENV), None);
 
-        let config = LaunchConfig {
-            instance: Some("001-test".to_string()),
-            data_dir: Some(temp_root.clone()),
-            backend_port: None,
-            cdp_port: None,
-        };
+        let config = LaunchConfig::from_override_for_test(
+            Some("001-test"),
+            Some(&temp_root),
+            None,
+            None,
+            LaunchOverrideSource::Cli,
+        );
         let webview_dir = config.prepare_webview_data_dir().unwrap();
         assert_eq!(webview_dir, temp_root.join("webview2"));
         assert!(webview_dir.is_dir());
