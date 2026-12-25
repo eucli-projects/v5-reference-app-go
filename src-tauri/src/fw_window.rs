@@ -32,6 +32,7 @@ pub(crate) struct FwLaunchInfo {
     pub(crate) launched: bool,
     pub(crate) standalone: bool,
     pub(crate) mode: String,
+    pub(crate) overrides: Vec<crate::launch_config::LaunchOverrideEntry>,
 }
 
 #[derive(Clone)]
@@ -259,6 +260,7 @@ pub(crate) fn apply_fw_args(window: &WebviewWindow, args: &FwArgs, state: &FwWin
             } else {
                 "standalone".to_string()
             },
+            overrides: crate::launch_config::current().active_overrides(),
         });
     }
 

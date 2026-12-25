@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createDirectClient, isTauriRuntime, readDevEndpoint } from './directClient'
 import { AppFeedback, ToastProvider, useToast } from './feedback'
+import { buildTopbarOverrideBadge, collectActiveOverrides } from './launchOverrides'
 import { ReferenceTopbar } from './ReferenceTopbar'
 import { installOverlayScrollbar, OverlayScrollbarViewport } from './scrollbar'
 import { SettingsPage } from './SettingsPage'
@@ -80,7 +81,9 @@ function AppShell() {
         ? {
             dataDir: endpoint.dataDir,
             defaultDataDir: endpoint.dataDir,
-            configuredDataDir: endpoint.dataDir,
+            configuredDataDir: null,
+            dataDirOverride: null,
+            dataDirOverrideSource: null,
             writable: true,
             error: null,
           }
@@ -266,6 +269,8 @@ function AppShell() {
     [connect],
   )
 
+  const activeOverrides = collectActiveOverrides(launchInfo, status)
+  const overrideBadge = buildTopbarOverrideBadge(activeOverrides)
   const activeThemePreset = resolveColorThemePreview(themeSettings, themeDraft)
   const activeWallpaper = resolveActiveWallpaper(wallpaperSettings)
   const appStyle = activeWallpaper
@@ -291,6 +296,7 @@ function AppShell() {
         <ReferenceTopbar
           page={page}
           standalone={launchInfo.standalone}
+          overrideBadge={overrideBadge}
           onBack={() => setPage('home')}
           onOpenSettings={() => setPage('settings')}
           onStartDragging={() => currentAppWindow()?.startDragging()}
@@ -305,6 +311,7 @@ function AppShell() {
           {page === 'settings' ? (
             <SettingsPage
               launchInfo={launchInfo}
+              activeOverrides={activeOverrides}
               initialCommand={initialCommand}
               runtimeCommand={runtimeCommand}
               status={status}

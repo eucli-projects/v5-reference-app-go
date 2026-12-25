@@ -78,8 +78,8 @@ export function WallpaperViewEditorDialog(props: WallpaperViewEditorDialogProps)
     event.preventDefault()
     try {
       el.setPointerCapture(event.pointerId)
-    } catch {
-      // 某些自动化环境不支持 pointer capture
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error
     }
     dragRef.current = {
       pointerId: event.pointerId,
@@ -111,9 +111,11 @@ export function WallpaperViewEditorDialog(props: WallpaperViewEditorDialogProps)
     dragRef.current = null
     setDragging(false)
     try {
-      previewRef.current?.releasePointerCapture(event.pointerId)
-    } catch {
-      // 忽略释放失败
+      if (previewRef.current?.hasPointerCapture(event.pointerId)) {
+        previewRef.current.releasePointerCapture(event.pointerId)
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error
     }
   }
 

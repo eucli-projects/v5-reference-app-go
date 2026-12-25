@@ -71,8 +71,8 @@ export function RangeSlider(props: RangeSliderProps) {
     activePointerIdRef.current = event.pointerId
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
-    } catch {
-      // 某些自动化环境不支持 pointer capture
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error
     }
     updateFromClientX(event.clientX)
   }, [disabled, updateFromClientX])
@@ -89,8 +89,8 @@ export function RangeSlider(props: RangeSliderProps) {
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId)
       }
-    } catch {
-      // 忽略释放失败
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error
     }
     onCommit?.(lastValueRef.current)
   }, [onCommit])

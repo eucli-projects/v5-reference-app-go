@@ -6,7 +6,7 @@ import path from 'node:path'
 import process from 'node:process'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { isPortListening, terminateProcessTree } from '../../common/localinst/index.mjs'
+import { isPortListening, terminateProcessTree } from '../../common/node-cdp/index.mjs'
 import { CliUsageError, DEFAULT_PRESET, PRESETS, parseArgs } from '../args.mjs'
 import { buildCleanLaunchEnv } from '../runner.mjs'
 import { restoreSchemaDir, snapshotSchemaDir, withSchemaGuard } from '../schema-guard.mjs'
@@ -281,7 +281,7 @@ test(
 
       assert.equal(fs.existsSync(readyInfo.dataDir), true)
       assert.equal(
-        fs.existsSync(path.join(readyInfo.dataDir, 'data', '.testdata-manifest.json')),
+        fs.existsSync(path.join(readyInfo.dataDir, 'data', '.eucli-testdata.json')),
         true,
       )
       const seededSettings = JSON.parse(

@@ -138,6 +138,57 @@ body {
   min-width: 12px;
 }
 
+.reference-topbar-override-badge {
+  appearance: none;
+  flex: 0 1 auto;
+  max-width: 220px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--reference-warning) 45%, transparent);
+  border-radius: 999px;
+  color: var(--reference-warning);
+  background: var(--reference-warning-soft);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.reference-topbar-override-badge:hover,
+.reference-topbar-override-badge:focus-visible {
+  border-color: var(--reference-warning);
+  outline: none;
+}
+
+.reference-override-panel {
+  border-color: color-mix(in srgb, var(--reference-warning) 42%, transparent);
+}
+
+.reference-override-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reference-override-value {
+  font-family: var(--reference-font-mono);
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--reference-surface-muted);
+  color: var(--reference-text);
+  overflow-wrap: anywhere;
+}
+
+.reference-pill-warning {
+  color: var(--reference-warning);
+  background: var(--reference-warning-soft);
+}
+
 .reference-icon-button,
 .reference-window-controls button,
 .reference-actions button,

@@ -193,30 +193,26 @@ export function defaultWallpaperSettings(): WallpaperSettings {
   }
 }
 
-function normalizeSinglePreset(raw: unknown, seen: Set<string>): WallpaperPreset | null {
-  if (!raw || typeof raw !== 'object') return null
-  const item = raw as Record<string, unknown>
-  const id = String(item.id ?? '').trim()
-  if (!WALLPAPER_ID_PATTERN.test(id) || seen.has(id)) return null
-
-  const rawBuiltinId = String(item.builtinId ?? '').trim()
-  if (item.kind === 'builtin' || isBuiltinWallpaperId(rawBuiltinId || id)) {
-    const builtinId = isBuiltinWallpaperId(rawBuiltinId) ? rawBuiltinId : id
-    if (!isBuiltinWallpaperId(builtinId)) return null
-    const asset = BUILTIN_WALLPAPER_ASSETS.find(entry => entry.id === builtinId)
-    seen.add(id)
-    return {
-      id,
-      name: String(item.name ?? '').trim().slice(0, 40) || asset?.name || builtinId,
-      kind: 'builtin',
-      builtinId,
-      view: normalizeWallpaperView(item.view),
-    }
+function normalizeBuiltinPreset(
+  item: Record<string, unknown>,
+  id: string,
+  rawBuiltinId: string,
+): WallpaperPreset | null {
+  const builtinId = isBuiltinWallpaperId(rawBuiltinId) ? rawBuiltinId : id
+  if (!isBuiltinWallpaperId(builtinId)) return null
+  const asset = BUILTIN_WALLPAPER_ASSETS.find(entry => entry.id === builtinId)
+  return {
+    id,
+    name: String(item.name ?? '').trim().slice(0, 40) || asset?.name || builtinId,
+    kind: 'builtin',
+    builtinId,
+    view: normalizeWallpaperView(item.view),
   }
+}
 
+function normalizeFilePreset(item: Record<string, unknown>, id: string): WallpaperPreset | null {
   const relPath = String(item.relPath ?? '').trim()
   if (!isWallpaperRelPath(relPath)) return null
-  seen.add(id)
   return {
     id,
     name: String(item.name ?? '').trim().slice(0, 40) || '自定义壁纸',
@@ -224,6 +220,22 @@ function normalizeSinglePreset(raw: unknown, seen: Set<string>): WallpaperPreset
     relPath,
     view: normalizeWallpaperView(item.view),
   }
+}
+
+function normalizeSinglePreset(raw: unknown, seen: Set<string>): WallpaperPreset | null {
+  if (!raw || typeof raw !== 'object') return null
+  const item = raw as Record<string, unknown>
+  const id = String(item.id ?? '').trim()
+  if (!WALLPAPER_ID_PATTERN.test(id) || seen.has(id)) return null
+
+  const rawBuiltinId = String(item.builtinId ?? '').trim()
+  const isBuiltin = item.kind === 'builtin' || isBuiltinWallpaperId(rawBuiltinId || id)
+  const preset = isBuiltin
+    ? normalizeBuiltinPreset(item, id, rawBuiltinId)
+    : normalizeFilePreset(item, id)
+  if (!preset) return null
+  seen.add(id)
+  return preset
 }
 
 export function normalizeWallpaperSettings(raw: unknown): WallpaperSettings {

@@ -139,18 +139,32 @@ function computeAxisThumb(args: {
   return { offset, size }
 }
 
+function measureAxisThumb(args: {
+  enabled: boolean
+  viewportSize: number
+  contentSize: number
+  scrollOffset: number
+  trackRange: number
+}): { offset: number; size: number } {
+  if (!args.enabled) return { offset: SCROLL_EDGE_INSET, size: 0 }
+  return computeAxisThumb({
+    viewportSize: args.viewportSize,
+    contentSize: args.contentSize,
+    scrollOffset: safeNonNegative(args.scrollOffset),
+    trackRange: args.trackRange,
+  })
+}
+
 export function measureScrollMetrics(input: ScrollMeasureInput): ScrollMetrics {
-  const allowY = input.allowY !== false
-  const allowX = input.allowX !== false
   const clientWidth = safeNonNegative(input.clientWidth)
   const clientHeight = safeNonNegative(input.clientHeight)
   const scrollWidth = Math.max(clientWidth, safeNonNegative(input.scrollWidth))
   const scrollHeight = Math.max(clientHeight, safeNonNegative(input.scrollHeight))
-  const trackWidth = input.trackWidth === undefined ? clientWidth : safeNonNegative(input.trackWidth)
-  const trackHeight = input.trackHeight === undefined ? clientHeight : safeNonNegative(input.trackHeight)
+  const trackWidth = safeNonNegative(input.trackWidth ?? clientWidth)
+  const trackHeight = safeNonNegative(input.trackHeight ?? clientHeight)
 
-  const maxY = allowY ? Math.max(0, scrollHeight - clientHeight) : 0
-  const maxX = allowX ? Math.max(0, scrollWidth - clientWidth) : 0
+  const maxY = input.allowY === false ? 0 : Math.max(0, scrollHeight - clientHeight)
+  const maxX = input.allowX === false ? 0 : Math.max(0, scrollWidth - clientWidth)
   const rawYRange = Math.max(0, trackHeight - SCROLL_EDGE_INSET * 2)
   const rawXRange = Math.max(0, trackWidth - SCROLL_EDGE_INSET * 2)
 
@@ -163,23 +177,20 @@ export function measureScrollMetrics(input: ScrollMeasureInput): ScrollMetrics {
   const canY = preliminaryY && yRange >= SCROLL_MIN_TRACK_SPAN
   const canX = preliminaryX && xRange >= SCROLL_MIN_TRACK_SPAN
 
-  const yThumb = canY
-    ? computeAxisThumb({
-        viewportSize: clientHeight,
-        contentSize: scrollHeight,
-        scrollOffset: safeNonNegative(input.scrollTop),
-        trackRange: yRange,
-      })
-    : { offset: SCROLL_EDGE_INSET, size: 0 }
-
-  const xThumb = canX
-    ? computeAxisThumb({
-        viewportSize: clientWidth,
-        contentSize: scrollWidth,
-        scrollOffset: safeNonNegative(input.scrollLeft),
-        trackRange: xRange,
-      })
-    : { offset: SCROLL_EDGE_INSET, size: 0 }
+  const yThumb = measureAxisThumb({
+    enabled: canY,
+    viewportSize: clientHeight,
+    contentSize: scrollHeight,
+    scrollOffset: input.scrollTop,
+    trackRange: yRange,
+  })
+  const xThumb = measureAxisThumb({
+    enabled: canX,
+    viewportSize: clientWidth,
+    contentSize: scrollWidth,
+    scrollOffset: input.scrollLeft,
+    trackRange: xRange,
+  })
 
   return {
     canY,

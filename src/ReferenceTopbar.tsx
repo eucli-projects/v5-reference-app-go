@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { IconBack, IconClose, IconMaximize, IconMinimize, IconSettings } from './components/Icons'
+import type { TopbarOverrideBadge } from './launchOverrides'
 
 type WindowControlActions = {
   minimize: () => Promise<void> | void
@@ -10,6 +11,7 @@ type WindowControlActions = {
 type ReferenceTopbarProps = {
   page: 'home' | 'settings'
   standalone: boolean
+  overrideBadge: TopbarOverrideBadge | null
   onBack: () => void
   onOpenSettings: () => void
   onStartDragging: () => Promise<void> | void
@@ -17,7 +19,7 @@ type ReferenceTopbarProps = {
 }
 
 function run(action: () => Promise<void> | void) {
-  Promise.resolve(action()).catch(() => {})
+  void Promise.resolve(action()).catch(() => {})
 }
 
 function WindowControls({ actions }: { actions: WindowControlActions }) {
@@ -42,7 +44,7 @@ function WindowControls({ actions }: { actions: WindowControlActions }) {
 }
 
 export function ReferenceTopbar(props: ReferenceTopbarProps) {
-  const { page, standalone, onBack, onOpenSettings, onStartDragging, windowActions } = props
+  const { page, standalone, overrideBadge, onBack, onOpenSettings, onStartDragging, windowActions } = props
 
   const onPointerDown = React.useCallback((event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return
@@ -61,6 +63,20 @@ export function ReferenceTopbar(props: ReferenceTopbarProps) {
 
       <div className="reference-topbar-title" aria-live="polite">{page === 'settings' ? '设置' : ''}</div>
       <div className="reference-topbar-spacer" />
+
+      {overrideBadge ? (
+        <button
+          type="button"
+          className="reference-topbar-override-badge"
+          data-launch-overrides-badge="true"
+          data-launch-overrides-count={overrideBadge.count}
+          title={overrideBadge.tooltip}
+          aria-label={`查看当前 ${overrideBadge.count} 项非默认覆写`}
+          onClick={onOpenSettings}
+        >
+          {overrideBadge.label}
+        </button>
+      ) : null}
 
       {page === 'home' ? (
         <button type="button" className="reference-icon-button" onClick={onOpenSettings} aria-label="设置">

@@ -2,7 +2,7 @@
 
 # launch：启动配置与自隔离参数
 
-让同一个 App 在一台机器上同时跑多份、互不干扰，无需外部租约服务。
+让同一个 App 在一台机器上同时跑多份、互不干扰，无需外部租约服务。任何非默认启动覆写都会在桌面顶栏状态徽章与设置页「概览 / 数据」面板中清晰标明取值、来源与真实默认目录。
 
 ## 文件
 
@@ -18,6 +18,7 @@
 | 实例名 | `--instance <name>` | `V5_REFERENCE_APP_GO_INSTANCE` | `instance` | 无；指定后区分桌面标识与独立托盘 |
 | 实例根目录 | `--data-dir <abs-path>` | `V5_REFERENCE_APP_GO_DATA_DIR` | `dataDir` | 程序本体旁边；指定后 `data/`、`webview2/`、`window-bounds.json` 与 `single-instance.json` 全部收口在此目录内 |
 | 侧车端口 | `--backend-port <port>` | `V5_REFERENCE_APP_GO_BACKEND_PORT` | `backendPort` | `0`（动态分配）；或 `1024-65535` |
+| CDP 调试端口 | `--cdp-port <port>` | `V5_REFERENCE_APP_GO_CDP_PORT` | `cdpPort` | 无（仅开发配置或显式指定）；范围 `1024-65535` |
 
 ### Go 侧车（`v5-reference-app-go-backend.exe`）
 
@@ -34,6 +35,6 @@
 | 开发服务器端口 | `V5_REFERENCE_APP_GO_DEV_SERVER_PORT` | `devServerPort` | `1434` |
 | Vite 预构建缓存目录 | `V5_REFERENCE_APP_GO_VITE_CACHE_DIR` | — | `node_modules/.vite` |
 
-自动化隔离验收由仓内零依赖底座 `.dev-tools/common/localinst/` 驱动，见 [verify-isolation](../.dev-tools/general-verification-tools/verify-isolation/README.md) 与 [长期验证原子](../.dev-tools/general-verification-tools/README.md)。
+自动化隔离验收由纯 Go 底座 [verify-isolation](../.dev-tools/cmd/verify-isolation/README.md) 与真机应用隔离原子 [verify-app-isolation](../.dev-tools/general-verification-tools/verify-app-isolation/README.md) 双重守护。
 
 <!-- edm-dep: launch/launch.example.json @ 15f1af3c57c9 -->

@@ -1,8 +1,8 @@
-> 归属：[开发工具](../README.md)
+> 归属：[开发工具总索引](../README.md)
 
 # dev-preview：本地隔离预览启动器
 
-为 `v5-reference-app-go` 一键拉起零污染的 Windows 本地隔离桌面预览实例：按需构建（通过 `schema-guard.mjs` 自动保护 `src-tauri/gen/schemas/*.json`）或复用开发包并复制到临时目录、按 `eucli-testdata` 预设灌入隔离数据目录、自动分配空闲 WebView2 CDP 端口并探活页面与 Go 侧车就绪，stdout 仅输出单行 JSON 就绪信息（构建与运行日志走 stderr），退出时回收进程树、核验端口释放并清理临时目录。
+为 `v5-reference-app-go` 一键拉起零污染的 Windows 本地隔离桌面预览实例：按需构建（通过 `schema-guard.mjs` 自动保护 `src-tauri/gen/schemas/*.json`）或复用开发包并复制到临时目录、调用纯 Go `eucli-testdata` 按预设灌入隔离数据目录、自动分配空闲 WebView2 CDP 端口并探活页面与 Go 侧车就绪，stdout 仅输出单行 JSON 就绪信息（构建与运行日志走 stderr），退出时回收进程树、核验端口释放并清理临时目录。
 
 ## 运行方式
 
@@ -14,7 +14,7 @@ node .dev-tools/dev-preview/run.mjs
 node .dev-tools/dev-preview/run.mjs --no-build --preset fresh-empty --headless
 
 # 或通过仓根动作清单直接触发
-node scripts/run-eucli-actions.mjs dev-preview
+go -C .dev-tools run ./cmd/run-actions --root .. dev-preview
 ```
 
 ## 常用参数
@@ -36,9 +36,5 @@ node scripts/run-eucli-actions.mjs dev-preview
 ## 离线自测
 
 ```powershell
-node scripts/run-eucli-actions.mjs atom-test-dev-preview
+node --test ".dev-tools/dev-preview/tests/**/*.test.mjs"
 ```
-
-<!-- edm-dep: .dev-tools/dev-preview/args.mjs @ 992ea6049b0a -->
-<!-- edm-dep: .dev-tools/dev-preview/run.mjs @ 992ea6049b0a -->
-<!-- edm-dep: .dev-tools/dev-preview/runner.mjs @ 992ea6049b0a -->

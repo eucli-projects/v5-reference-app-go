@@ -74,3 +74,50 @@ test('拒绝无意义升版与非法版本', async t => {
   await assert.rejects(() => bumpV5AppVersion({ appDir, to: '1.2.3' }), /拒绝无意义升版/)
   await assert.rejects(() => bumpV5AppVersion({ appDir, to: '1.2' }), /x\.y\.z/)
 })
+
+test('当仓库根存在声明 self.version 的 eucli-templates.json 时纳入版本一致性校验与同步升版', async t => {
+  const appDir = await createFixtureApp('1.2.3')
+  t.after(() => removeFixture(appDir))
+  const manifestPath = path.join(appDir, 'eucli-templates.json')
+  await fs.writeFile(
+    manifestPath,
+    `${JSON.stringify({
+      schemaVersion: 1,
+      self: { name: 'fixture-app', version: '1.2.3' },
+      templates: { 'eucli-repo-base': '0.1.0', 'eucli-test-base': '0.1.0' },
+    }, null, 2)}\n`,
+    'utf8',
+  )
+
+  const checked = await checkV5AppVersion({ appDir })
+  assert.equal(checked.currentVersion, '1.2.3')
+  assert.ok(checked.files.some(file => file.label === 'eucli-templates.json'))
+
+  const bumped = await bumpV5AppVersion({ appDir, bump: 'patch' })
+  assert.equal(bumped.newVersion, '1.2.4')
+  const updatedManifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'))
+  assert.equal(updatedManifest.self.version, '1.2.4')
+  assert.deepEqual(updatedManifest.templates, { 'eucli-repo-base': '0.1.0', 'eucli-test-base': '0.1.0' })
+
+  // 制造漂移时必须拒绝校验与升版
+  updatedManifest.self.version = '1.2.3'
+  await fs.writeFile(manifestPath, `${JSON.stringify(updatedManifest, null, 2)}\n`, 'utf8')
+  await assert.rejects(() => checkV5AppVersion({ appDir }), /版本漂移/)
+})
+
+test('下游仓库 eucli-templates.json 不含 self 时不干扰版本校验', async t => {
+  const appDir = await createFixtureApp('2.0.0')
+  t.after(() => removeFixture(appDir))
+  await fs.writeFile(
+    path.join(appDir, 'eucli-templates.json'),
+    `${JSON.stringify({
+      schemaVersion: 1,
+      templates: { 'eucli-repo-base': '0.1.0', 'v5-reference-app-go': '0.1.2' },
+    }, null, 2)}\n`,
+    'utf8',
+  )
+
+  const checked = await checkV5AppVersion({ appDir })
+  assert.equal(checked.currentVersion, '2.0.0')
+  assert.equal(checked.files.some(file => file.label === 'eucli-templates.json'), false)
+})
