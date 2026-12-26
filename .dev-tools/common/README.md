@@ -8,7 +8,7 @@
 
 | 子包 | 职责 |
 | --- | --- |
-| `toolutil` | `CLI > ENV > PATH` 外部工具定位、跨平台规范路径与 Windows 8.3/重解析点校验、原子落盘、流式 SHA-256、结构化诊断、超时错误类型、占位验证入口执行器（支持编号核查清单 `Checklist`）与通用基线模板提示原语（`BaselineNoticeSpec` / `PrintBaselineNotice`） |
+| `toolutil` | `CLI > ENV > PATH` 外部工具定位、跨平台规范路径与 Windows 8.3/重解析点校验、原子落盘、流式 SHA-256、结构化诊断与排序、跨原子共享源码扫描与注释剥离辅助、超时错误类型、占位验证入口执行器（支持编号核查清单 `Checklist`）与通用基线模板提示原语（`BaselineNoticeSpec` / `PrintBaselineNotice`） |
 | `localinst` | 隔离会话、按环境变量拆分哨兵目录、同时多端口预占与冲突占坑、跨平台整棵进程树终止（Windows JobObject + `taskkill /T /F` / Unix 进程组清扫）、受控截断与行级限流、活动看门狗超时、预热多轮基准/基线回归比对与工作区零污染守卫 |
 | `testdatagen` | 可插拔三层造数引擎（必备基底 + 主题原子 + 预设 + `frozen/` 冻结故障样本）、确定性 PCG 随机数与固定时钟、标记清单生命周期与受保护路径守卫 |
 | `ciroute` | 可注入测试的云端 CI 路由器（防递归守卫、脏工作区/游离 HEAD/远端 SHA 核验、历史复用、低频轮询与失败日志尾部摘录） |
