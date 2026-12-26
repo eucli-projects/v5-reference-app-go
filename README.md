@@ -1,6 +1,6 @@
 # v5-reference-app-go
 
-Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前端 + Go sidecar 架构），全面对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.5.0` 开发治理底座。
+Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前端 + Go sidecar 架构），全面对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.6.0` 开发治理底座。
 
 **职责边界**
 - 负责：提供不含具体业务的标准 v5 桌面壳、Go 侧车通路、多实例启动与非默认覆写可见性、构建目录隔离、三语言静态治理门禁、纯标准库 Go 测试底座与原生 CDP 桌面实机验收插件，作为复制创建新 v5 应用的标准母版。
@@ -35,7 +35,7 @@ Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前
 | [测试数据生成器 (`eucli-testdata`)](.dev-tools/cmd/eucli-testdata/README.md) | 纯标准库 Go 确定性测试数据生成器：基底、定向注入、压力批次、冻结异常样本与安全回收 | 铺设隔离测试数据或扩展造数主题时 |
 | [本地隔离预览启动器 (`dev-preview`)](.dev-tools/dev-preview/README.md) | 本地隔离桌面预览启动器：按预设灌数、分配 CDP 端口、支持静默启动与退出回收 | 一键拉起本地隔离桌面预览或联调时 |
 
-### 三、基础底座验证原子（`eucli-test-base@0.5.0` 纯标准库 Go）
+### 三、基础底座验证原子（`eucli-test-base@0.6.0` 纯标准库 Go）
 
 | 验证原子 | 干嘛的 | 覆盖边界 |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前
 
 ### 四、按仓定制可运行占位入口（`verify-placeholders`）
 
-下列入口由 `eucli-test-base@0.5.0` 承接并接入 `verify-instances-local`，默认运行打印适用条件与补全/删除指引（前端治理及状态刷新已由下文应用验证插件实装，不设重复占位）：
+下列入口由 `eucli-test-base@0.6.0` 承接并接入 `verify-instances-local`，默认运行打印适用条件与补全/删除指引（前端治理及状态刷新已由下文应用验证插件实装，不设重复占位；色号去硬编码已由 `src/theme/theme.test.ts` 守护，间距设计令牌化仍由 `verify-visual-tokens` 提示下游补齐）：
 
 | 占位入口 | 对应主题 | 什么时候翻阅 |
 | --- | --- | --- |
@@ -61,6 +61,8 @@ Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前
 | [verify-subprocess-safety](.dev-tools/cmd/verify-subprocess-safety/README.md) | 子进程限流与进程树安全终止 | 业务代码派生外部子进程需验截断限流与防洪时 |
 | [verify-security-policy](.dev-tools/cmd/verify-security-policy/README.md) | 安全策略判定验证 | 业务包含命令安全分析、路径守卫或权限过滤引擎时 |
 | [verify-build-cache](.dev-tools/cmd/verify-build-cache/README.md) | 云端构建缓存配置与同仓互通 | 核对日常 CI 与发版流跨栈构建缓存复用与隔离时 |
+| [verify-path-centralization](.dev-tools/cmd/verify-path-centralization/README.md) | 路径与文件名函数化归口（去硬拼接） | 收敛配置、数据、缓存、日志等路径与文件名入口函数并补齐门禁时 |
+| [verify-visual-tokens](.dev-tools/cmd/verify-visual-tokens/README.md) | 视觉色号与间距设计令牌化（去硬编码） | 在已有零硬编码色值棘轮之上进一步将样式间距收敛为设计令牌并补齐门禁时 |
 
 ### 五、应用栈与原生 CDP 桌面实机插件原子（[应用验证插件](.dev-tools/general-verification-tools/README.md)）
 

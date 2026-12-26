@@ -2,6 +2,11 @@
 
 本仓库遵循三段式语义化版本规范（`MAJOR.MINOR.PATCH`），每次发版同步打对应 `vX.Y.Z` Git 标签并在本文件记录面向下游应用模板的变更摘要。
 
+## [0.3.0] - 2026-12-26
+
+- 对齐上游 `eucli-test-base@0.6.0` 并将本模板仓统一版本推进至 `0.3.0`（全仓版本清单同步更新）。
+- 同步引入两颗去硬编码可运行占位入口：`verify-path-centralization`（路径与文件名函数化归口，注册为 `atom-verify-path-centralization`）与 `verify-visual-tokens`（视觉色号与间距设计令牌化，注册为 `atom-verify-visual-tokens`；本仓 `src/theme/theme.test.ts` 已守护零硬编码色值，但 `src/styles/*.css` 尚未收敛固定间距令牌，故完整保留本占位供下游应用继续落位），统一接入 `verify-placeholders` 与 `verify-instances-local` 并补齐根 `README.md` 与 `.dev-tools/README.md` 一跳索引。
+
 ## [0.2.0] - 2026-12-26
 
 - 对齐上游 `eucli-test-base@0.5.0` 纯标准库 Go 治理与验证底座，并将本模板仓版本推进至 `0.2.0`（全仓 6 处版本清单同步更新）。
