@@ -2,6 +2,12 @@
 
 本仓库遵循三段式语义化版本规范（`MAJOR.MINOR.PATCH`），每次发版同步打对应 `vX.Y.Z` Git 标签并在本文件记录面向下游应用模板的变更摘要。
 
+## [0.4.0] - 2026-12-26
+
+- 对齐上游 `eucli-test-base@0.7.0` 并将本模板仓统一版本推进至 `0.4.0`（全仓 6 处版本清单同步更新）。
+- 升级 `common/toolutil/placeholder.go`（新增占位编号 `Checklist` 与 `BaselineNoticeSpec` / `PrintBaselineNotice` 通用基线模板提示原语），同步引入跨清单版本一致性与单一事实源通用基线验证原子 `verify-ssot`（注册为 `atom-verify-ssot` 并接入 `verify-static`，自动校验 `eucli-templates.json`、`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/tauri.conf.dev.json` 与 `src-tauri/Cargo.toml` 5 份清单版本一致性，通过后输出五类单一事实源按仓核查方向）。
+- 为 `verify-build-cache`、`verify-path-centralization`、`verify-visual-tokens` 三颗占位入口补充 3 项结构化核查清单；同步更新根 `README.md`、`.dev-tools/README.md`、`.dev-tools/common/README.md` 与专题文档索引。
+
 ## [0.3.0] - 2026-12-26
 
 - 对齐上游 `eucli-test-base@0.6.0` 并将本模板仓统一版本推进至 `0.3.0`（全仓版本清单同步更新）。
