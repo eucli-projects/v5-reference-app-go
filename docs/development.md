@@ -2,7 +2,7 @@
 
 # 开发、构建与测试
 
-本应用采用 Tauri v2（Rust）+ React/Vite（pnpm）+ Go sidecar 架构，开发与治理底座对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.6.0`。完整脚本清单以 `package.json` 为准，应用声明以 `fw-app.json` 为准，模板版本印记以 `eucli-templates.json` 为准。
+本应用采用 Tauri v2（Rust）+ React/Vite（pnpm）+ Go sidecar 架构，开发与治理底座对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.7.0`。完整脚本清单以 `package.json` 为准，应用声明以 `fw-app.json` 为准，模板版本印记以 `eucli-templates.json` 为准。
 
 如需自定义输出目录或多实例并行调试，先看 [dev/README.md](../dev/README.md) 与 [launch/README.md](../launch/README.md)。
 
@@ -32,7 +32,7 @@ pnpm run apps:version:check  # 校验 package / tauri / Cargo / eucli-templates.
 | 命令 | 用途 |
 | --- | --- |
 | `go -C .dev-tools run ./cmd/run-actions --root .. --list` | 查看全部可用动作名 |
-| `go -C .dev-tools run ./cmd/run-actions --root .. verify-static` | 静态门禁：Go Lint（`.dev-tools` + `backend-go`）+ 前端/Rust Lint + 密钥扫描 + 文档一跳门禁 + 测试体系元自检（含 `SIZE-01`/`AP-01`/`CI-01/02`/`LINT-09/10/11`）+ 版本一致性 |
+| `go -C .dev-tools run ./cmd/run-actions --root .. verify-static` | 静态门禁：Go Lint（`.dev-tools` + `backend-go`）+ 前端/Rust Lint + 密钥扫描 + 文档一跳门禁 + 单一事实源基线（`verify-ssot`）+ 测试体系元自检（含 `SIZE-01`/`AP-01`/`CI-01/02`/`LINT-09/10/11`）+ 版本一致性 |
 | `go -C .dev-tools run ./cmd/run-actions --root .. verify-unit` | 全量单测与属性测试（Go 底座、Go 侧车、Rust、构建脚本、前端单测/契约棘轮/属性测试与原生 CDP 插件自测） |
 | `go -C .dev-tools run ./cmd/run-actions --root .. verify-fast` | 本机快速闭环：`verify-static` → `verify-unit` |
 | `go -C .dev-tools run ./cmd/run-actions --root .. dev-preview` | 一键拉起本地隔离桌面预览实例（自动灌数与分配 CDP 端口） |

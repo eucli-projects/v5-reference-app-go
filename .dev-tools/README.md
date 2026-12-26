@@ -2,7 +2,7 @@
 
 # `.dev-tools`：开发工具、纯 Go 治理底座与分支适配器
 
-本目录与产品源码及正式发版链路物理隔离。通用测试与治理底座对齐 `eucli-test-base@0.6.0`（纯标准库 Go 模块 `v5-reference-app-go-devtools`，零第三方依赖）；前端/Rust 静态检查插槽、原生 CDP 界面与桌面实机验证插件及 `dev-preview` 挂载在同一隔离区内协同工作。
+本目录与产品源码及正式发版链路物理隔离。通用测试与治理底座对齐 `eucli-test-base@0.7.0`（纯标准库 Go 模块 `v5-reference-app-go-devtools`，零第三方依赖）；前端/Rust 静态检查插槽、原生 CDP 界面与桌面实机验证插件及 `dev-preview` 挂载在同一隔离区内协同工作。
 
 ## 目录导航
 
@@ -16,6 +16,7 @@
 | [cmd/verify-doc-check/](cmd/verify-doc-check/README.md) | `edm` 严格一跳文档体检原子与双项负向反证 | 验证文档树零死链与一跳直达时 |
 | [cmd/verify-secret-scan/](cmd/verify-secret-scan/README.md) | `gitleaks` 三模式脱敏密钥扫描原子与陷阱反证 | 验证工作区、暂存区与全历史零凭据泄露时 |
 | [cmd/verify-static-lint/](cmd/verify-static-lint/README.md) | Go 静态门禁原子（`gofmt` + `go build` + `go vet` + `golangci-lint`） | 验证 `.dev-tools` 与 `backend-go` Go 代码门禁时 |
+| [cmd/verify-ssot/](cmd/verify-ssot/README.md) | 跨清单版本一致性通用基线与单一事实源按仓定制引导原子 | 校验多清单版本单一事实源并核查跨边界一致性时 |
 | [cmd/verify-test-system/](cmd/verify-test-system/README.md) | 测试与治理体系合规元自检原子（含 `SIZE-01`、`AP-01`、`CI-01/02`、`LINT-09/10/11`、`ISO-02`、`TPL-01`） | 校验仓库测试体系自身是否遵守全部硬规范时 |
 | [cmd/verify-isolation/](cmd/verify-isolation/README.md) | 底座自隔离会话、并发、锁/端口冲突与孙进程树清零验收原子 | 校验 Go 隔离底座与零污染承诺时 |
 | [cmd/verify-testdata/](cmd/verify-testdata/README.md) | 造数确定性指纹、防重追加、路径守卫与清理验收原子 | 校验测试数据生成器全生命周期契约时 |
