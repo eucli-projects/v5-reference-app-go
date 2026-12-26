@@ -2,7 +2,7 @@
 
 # general-verification-tools：应用栈与原生 CDP 验证插件
 
-本目录存放 `v5-reference-app-go` 专属的插件式验证原子（与 `.dev-tools/cmd/` 中的纯 Go `eucli-test-base@0.7.0` 通用底座互补）。每颗原子独立可执行、自带离线单测，并统一通过仓根 `eucli-run.json` 编排。
+本目录存放 `v5-reference-app-go` 专属的插件式验证原子（与 `.dev-tools/cmd/` 中的纯 Go `eucli-test-base@0.8.0` 通用底座互补）。每颗原子独立可执行、自带离线单测，并统一通过仓根 `eucli-run.json` 编排。
 
 ## 插件原子清单
 

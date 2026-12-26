@@ -2,6 +2,14 @@
 
 本仓库遵循三段式语义化版本规范（`MAJOR.MINOR.PATCH`），每次发版同步打对应 `vX.Y.Z` Git 标签并在本文件记录面向下游应用模板的变更摘要。
 
+## [0.5.0] - 2026-12-26
+
+- 对齐上游 `eucli-test-base@0.8.0` 并将本模板仓统一版本推进至 `0.5.0`（全仓 6 处版本清单同步更新）。
+- 将原先内嵌在 `verify-test-system` 中的两类技术栈有界静态检查拆离为两颗平级「通用基线 + 高信息量模板提示」独立原子并接入 `verify-static`：
+  - `verify-lint-baseline`（`atom-verify-lint-baseline`）：递归扫描全仓 Rust（`src-tauri/Cargo.toml`）、TypeScript（`tsconfig.json` / `eslint.config.mjs`）与 Python（`pyproject.toml`）严格 Lint 配置基线（`LINT-09/10/11`），通过后输出多栈与子模块扩展核查方向；
+  - `verify-timeout-baseline`（`atom-verify-timeout-baseline`）：移除根 `tsconfig.json` 门闩，全仓扫描非测试 Go 与 JS/TS（含 `.dev-tools/**/*.mjs`）源码中的一刀切硬编码超时字面量（`AP-01`），通过后输出跨语言超时与活性管理核查方向。
+- 同步 `common/toolutil` 跨原子共享源码扫描与路径解析原语，`verify-test-system` 回归纯技术栈无关元自检（完整保留本仓 `src-tauri/binaries` 侧车产出目录豁免）；同步更新根 `README.md`、`.dev-tools/README.md`、`.dev-tools/common/README.md`、`.dev-tools/general-verification-tools/README.md` 与专题文档索引。
+
 ## [0.4.0] - 2026-12-26
 
 - 对齐上游 `eucli-test-base@0.7.0` 并将本模板仓统一版本推进至 `0.4.0`（全仓 6 处版本清单同步更新）。

@@ -1,6 +1,6 @@
 # v5-reference-app-go
 
-Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前端 + Go sidecar 架构），全面对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.7.0` 开发治理底座。
+Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前端 + Go sidecar 架构），全面对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.8.0` 开发治理底座。
 
 **职责边界**
 - 负责：提供不含具体业务的标准 v5 桌面壳、Go 侧车通路、多实例启动与非默认覆写可见性、构建目录隔离、三语言静态治理门禁、纯标准库 Go 测试底座与原生 CDP 桌面实机验收插件，作为复制创建新 v5 应用的标准母版。
@@ -35,7 +35,7 @@ Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前
 | [测试数据生成器 (`eucli-testdata`)](.dev-tools/cmd/eucli-testdata/README.md) | 纯标准库 Go 确定性测试数据生成器：基底、定向注入、压力批次、冻结异常样本与安全回收 | 铺设隔离测试数据或扩展造数主题时 |
 | [本地隔离预览启动器 (`dev-preview`)](.dev-tools/dev-preview/README.md) | 本地隔离桌面预览启动器：按预设灌数、分配 CDP 端口、支持静默启动与退出回收 | 一键拉起本地隔离桌面预览或联调时 |
 
-### 三、基础底座验证原子（`eucli-test-base@0.7.0` 纯标准库 Go）
+### 三、基础底座验证原子（`eucli-test-base@0.8.0` 纯标准库 Go）
 
 | 验证原子 | 干嘛的 | 覆盖边界 |
 | --- | --- | --- |
@@ -43,7 +43,9 @@ Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前
 | [verify-secret-scan](.dev-tools/cmd/verify-secret-scan/README.md) | 静态密钥扫描原子 | 工作区、暂存区与全量历史 `gitleaks` 脱敏扫描及运行时陷阱负向反证 |
 | [verify-doc-check](.dev-tools/cmd/verify-doc-check/README.md) | 静态文档体检原子 | `edm` 严格模式死链、野文档、根 `README.md` 一跳硬门禁与双项负向反证 |
 | [verify-ssot](.dev-tools/cmd/verify-ssot/README.md) | 单一事实源通用基线与定制引导原子 | 自动校验现存 5 份根清单版本一致性（拦截畸形清单与漂移）并输出五类单一事实源按仓核查方向（支持 `--json`） |
-| [verify-test-system](.dev-tools/cmd/verify-test-system/README.md) | 测试体系合规元自检原子 | 全量硬规范（导入与 `tools/`/`plugins/` 同级隔离 `ISO-02`、单文件行数上限 `SIZE-01`、超时反模式 `AP-01`、多栈 Lint `LINT-09/10/11`、模板印记 `TPL-01`、工作流 `CI-01/02`、密钥/Git/文档树与确定性约束） |
+| [verify-lint-baseline](.dev-tools/cmd/verify-lint-baseline/README.md) | 多栈严格 Lint 配置基线与定制引导原子 | 递归校验全仓 Rust（`src-tauri/Cargo.toml`）、TypeScript（`tsconfig.json`/`eslint.config.mjs`）与 Python（`pyproject.toml`）严格 Lint 基线（`LINT-09/10/11`）并输出定制清单 |
+| [verify-timeout-baseline](.dev-tools/cmd/verify-timeout-baseline/README.md) | 防硬编码超时反模式基线与定制引导原子 | 无 `tsconfig.json` 前置地全仓扫描非测试 Go 与 JS/TS（含 `.mjs`）裸写硬编码超时字面量（`AP-01`）并输出定制清单 |
+| [verify-test-system](.dev-tools/cmd/verify-test-system/README.md) | 测试体系合规元自检原子 | 全量技术栈无关硬规范（导入与 `tools/`/`plugins/` 同级隔离 `ISO-02`、单文件行数上限 `SIZE-01`、模板印记 `TPL-01`、工作流 `CI-01/02`、`.golangci.yml`/密钥/Git/文档树与确定性约束） |
 | [verify-isolation](.dev-tools/cmd/verify-isolation/README.md) | 底座自隔离与进程树自检原子 | 并发隔离、目录锁与端口冲突拒绝、参数优先级、孙进程树清零与工作区零污染 |
 | [verify-testdata](.dev-tools/cmd/verify-testdata/README.md) | 造数契约自检原子 | 确定性字节指纹、`--append` 防重保旧、受保护路径守卫与 `clean` 安全回收 |
 | [verify-repro-build](.dev-tools/cmd/verify-repro-build/README.md) | 可复现构建验收原子 | 默认核验 `backend-go` 侧车双独立缓存 SHA-256 逐字节一致，支持 `--build-cmd` 通用归档逐项差异定位 |
@@ -51,7 +53,7 @@ Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前
 
 ### 四、按仓定制可运行占位入口（`verify-placeholders`）
 
-下列入口由 `eucli-test-base@0.7.0` 承接并接入 `verify-instances-local`，默认运行打印适用条件与补全/删除指引（前端治理及状态刷新已由下文应用验证插件实装，不设重复占位；色号去硬编码已由 `src/theme/theme.test.ts` 守护，间距设计令牌化仍由 `verify-visual-tokens` 提示下游补齐）：
+下列入口由 `eucli-test-base@0.8.0` 承接并接入 `verify-instances-local`，默认运行打印适用条件与补全/删除指引（前端治理及状态刷新已由下文应用验证插件实装，不设重复占位；色号去硬编码已由 `src/theme/theme.test.ts` 守护，间距设计令牌化仍由 `verify-visual-tokens` 提示下游补齐）：
 
 | 占位入口 | 对应主题 | 什么时候翻阅 |
 | --- | --- | --- |
