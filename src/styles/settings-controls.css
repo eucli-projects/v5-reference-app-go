@@ -1,0 +1,316 @@
+/* 设置页容器、标签栏、面板、表单控件与状态徽章（严禁硬编码颜色）。 */
+
+.reference-settings-page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: calc(var(--reference-topbar-height) + 16px) 16px 20px;
+  scroll-padding-top: var(--reference-topbar-height);
+  overflow: auto;
+  background: var(--reference-canvas);
+}
+
+.reference-app[data-wallpaper-active="true"] .reference-settings-page {
+  background: transparent;
+}
+
+.reference-settings-toolbar {
+  border-radius: 24px;
+  padding: 4px 6px;
+  background: var(--reference-toolbar-bg);
+}
+
+.reference-app[data-wallpaper-active="true"] .reference-settings-toolbar {
+  border: 1px solid var(--reference-border);
+  background: color-mix(in srgb, var(--reference-surface) 80%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.reference-settings-tabs {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.reference-settings-tab {
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
+  margin: 0 2px;
+  padding: 0 16px;
+  flex: 0 0 auto;
+  color: var(--reference-text-muted);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.reference-settings-tab:hover {
+  background: var(--reference-tab-hover-bg);
+}
+
+.reference-settings-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--reference-accent-soft);
+}
+
+.reference-settings-tab[aria-selected="true"] {
+  color: var(--reference-accent);
+  background: var(--reference-accent-soft);
+  font-weight: 700;
+}
+
+.reference-settings-panel {
+  padding-top: 10px;
+}
+
+.reference-settings-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.reference-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--reference-border);
+  border-radius: 14px;
+  background: var(--reference-surface);
+  box-shadow: var(--reference-card-shadow);
+}
+
+.reference-app[data-wallpaper-active="true"] .reference-panel {
+  background: color-mix(in srgb, var(--reference-surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.reference-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.reference-panel-head h2 {
+  margin: 0 0 4px;
+}
+
+.reference-panel h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.reference-panel dl {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 9px 12px;
+  margin: 0;
+}
+
+.reference-panel dt {
+  color: var(--reference-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.reference-panel dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reference-panel pre {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--reference-border);
+  border-radius: 10px;
+  background: var(--reference-code-bg);
+  color: var(--reference-code-text);
+  font-family: var(--reference-font-mono);
+  font-size: 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.reference-field {
+  display: grid;
+  gap: 6px;
+}
+
+.reference-field span {
+  color: var(--reference-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.reference-field input {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--reference-border);
+  border-radius: 8px;
+  padding: 0 12px;
+  color: var(--reference-text);
+  background: var(--reference-input-bg);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.reference-field input:focus {
+  border-color: var(--reference-input-focus-border);
+  background: var(--reference-input-focus-bg);
+  box-shadow: 0 0 0 3px var(--reference-accent-soft);
+  outline: none;
+}
+
+.reference-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.reference-actions button,
+.reference-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 1px solid var(--reference-border);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--reference-text);
+  background: var(--reference-surface-muted);
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.reference-actions button:hover:not(:disabled),
+.reference-btn:hover:not(:disabled) {
+  border-color: var(--reference-accent-ring);
+  color: var(--reference-accent);
+  background: var(--reference-accent-soft);
+  outline: none;
+}
+
+.reference-actions button:focus-visible:not(:disabled),
+.reference-btn:focus-visible:not(:disabled) {
+  border-color: var(--reference-accent-ring);
+  color: var(--reference-accent);
+  background: var(--reference-accent-soft);
+  box-shadow: 0 0 0 3px var(--reference-accent-soft);
+  outline: none;
+}
+
+.reference-btn.is-primary,
+.reference-actions button.is-primary {
+  border-color: transparent;
+  color: var(--reference-text-on-accent);
+  background: var(--reference-accent);
+}
+
+.reference-btn.is-primary:hover:not(:disabled),
+.reference-btn.is-primary:focus-visible:not(:disabled),
+.reference-actions button.is-primary:hover:not(:disabled),
+.reference-actions button.is-primary:focus-visible:not(:disabled) {
+  color: var(--reference-text-on-accent);
+  background: var(--reference-accent-hover);
+  border-color: transparent;
+}
+
+.reference-btn.is-danger,
+.reference-actions button.is-danger {
+  border-color: transparent;
+  color: var(--reference-danger);
+  background: var(--reference-danger-soft);
+}
+
+.reference-btn.is-danger:hover:not(:disabled),
+.reference-actions button.is-danger:hover:not(:disabled) {
+  border-color: var(--reference-danger);
+  color: var(--reference-danger);
+}
+
+.reference-actions button:disabled,
+.reference-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+  color: var(--reference-disabled-text);
+}
+
+.reference-actions button.is-primary:disabled,
+.reference-btn.is-primary:disabled {
+  color: var(--reference-text-on-accent);
+}
+
+.reference-muted {
+  margin: 0;
+  color: var(--reference-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.reference-muted code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--reference-surface-muted);
+  color: var(--reference-text);
+  font-family: var(--reference-font-mono);
+  font-size: 11px;
+}
+
+.reference-footnote {
+  margin-top: 10px;
+}
+
+.reference-demo-body {
+  margin-top: 14px;
+}
+
+.reference-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--reference-text-muted);
+  background: var(--reference-surface-muted);
+  white-space: nowrap;
+}
+
+.reference-pill-accent {
+  color: var(--reference-accent);
+  background: var(--reference-accent-soft);
+}
+
+.reference-status-badge {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.reference-status-ready {
+  color: var(--reference-success);
+  background: var(--reference-success-soft);
+}
+
+.reference-status-failed {
+  color: var(--reference-danger);
+  background: var(--reference-danger-soft);
+}
+
+.reference-status-starting {
+  color: var(--reference-warning);
+  background: var(--reference-warning-soft);
+}

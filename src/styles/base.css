@@ -1,0 +1,249 @@
+/* 样式层严禁硬编码颜色：全部色值由 src/theme/presets.ts 派生并由 ThemeStyle 注入 :root 语义变量。 */
+
+:root {
+  --reference-topbar-height: 40px;
+  --reference-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  --reference-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--reference-text);
+  background: var(--reference-canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow: hidden;
+  color: var(--reference-text);
+  background: var(--reference-canvas);
+  font-family: var(--reference-font-sans);
+}
+
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+[data-scrollbar="native"] {
+  scrollbar-width: auto;
+}
+
+[data-scrollbar="native"]::-webkit-scrollbar {
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.reference-app,
+.reference-app *,
+.reference-toast-viewport,
+.reference-toast-viewport *,
+.reference-scrollbar-viewport,
+.reference-scrollbar-viewport *,
+.reference-modal-backdrop,
+.reference-modal-backdrop * {
+  box-sizing: border-box;
+}
+
+.reference-app {
+  position: relative;
+  isolation: isolate;
+  height: 100vh;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--reference-text);
+  background: var(--reference-canvas);
+  font-family: var(--reference-font-sans);
+}
+
+.reference-app[data-wallpaper-active="true"] {
+  background: transparent;
+}
+
+.reference-app button,
+.reference-app input,
+.reference-app textarea,
+.reference-toast-viewport button,
+.reference-modal-backdrop button,
+.reference-modal-backdrop input,
+.reference-modal-backdrop textarea {
+  font: inherit;
+}
+
+.reference-wallpaper-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reference-wallpaper-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.reference-wallpaper-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.reference-topbar {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--reference-topbar-height);
+  min-height: var(--reference-topbar-height);
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--reference-text);
+  background: var(--reference-topbar-bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.reference-app[data-wallpaper-active="true"] .reference-topbar {
+  background: color-mix(in srgb, var(--reference-topbar-bg) var(--reference-topbar-live-opacity, 82%), transparent);
+  backdrop-filter: blur(var(--reference-topbar-live-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--reference-topbar-live-blur, 10px));
+}
+
+.reference-topbar-title {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reference-topbar-spacer {
+  flex: 1;
+  min-width: 12px;
+}
+
+.reference-topbar-override-badge {
+  appearance: none;
+  flex: 0 1 auto;
+  max-width: 220px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--reference-warning) 45%, transparent);
+  border-radius: 999px;
+  color: var(--reference-warning);
+  background: var(--reference-warning-soft);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.reference-topbar-override-badge:hover,
+.reference-topbar-override-badge:focus-visible {
+  border-color: var(--reference-warning);
+  outline: none;
+}
+
+.reference-override-panel {
+  border-color: color-mix(in srgb, var(--reference-warning) 42%, transparent);
+}
+
+.reference-override-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reference-override-value {
+  font-family: var(--reference-font-mono);
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--reference-surface-muted);
+  color: var(--reference-text);
+  overflow-wrap: anywhere;
+}
+
+.reference-pill-warning {
+  color: var(--reference-warning);
+  background: var(--reference-warning-soft);
+}
+
+.reference-icon-button,
+.reference-window-controls button,
+.reference-actions button,
+.reference-btn {
+  appearance: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+}
+
+.reference-icon-button,
+.reference-window-controls button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--reference-control-text);
+}
+
+.reference-icon-button:hover,
+.reference-window-controls button:hover,
+.reference-icon-button:focus-visible,
+.reference-window-controls button:focus-visible {
+  background: var(--reference-hover-bg);
+  outline: none;
+}
+
+.reference-icon-button:focus-visible,
+.reference-window-controls button:focus-visible {
+  box-shadow: 0 0 0 2px var(--reference-accent-ring);
+}
+
+.reference-window-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+
+.reference-window-controls .reference-close-button:hover,
+.reference-window-controls .reference-close-button:focus-visible {
+  color: var(--reference-close-hover-text);
+  background: var(--reference-close-hover-bg);
+}
+
+.reference-content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

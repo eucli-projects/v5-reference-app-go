@@ -20,12 +20,33 @@ import { COLOR_THEME_BUILTIN_PRESETS, DEFAULT_COLOR_THEME_PRESET } from './prese
 
 const SRC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
+function collectCssFiles(dir: string): string[] {
+  const results: string[] = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      results.push(...collectCssFiles(full))
+    } else if (entry.isFile() && entry.name.endsWith('.css')) {
+      results.push(full)
+    }
+  }
+  return results.sort()
+}
+
 describe('集中式多预设颜色系统', () => {
-  it('src/styles.css 零硬编码色值（全部颜色经 src/theme/presets.ts 语义变量注入）', () => {
-    const css = fs.readFileSync(path.join(SRC_DIR, 'styles.css'), 'utf8')
-    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '')
-    const hardcoded = stripped.match(/#[0-9a-fA-F]{3,8}\b|rgba?\s*\(/g) ?? []
-    expect(hardcoded).toEqual([])
+  it('src 下全部 CSS 样式文件零硬编码色值（全部颜色经 src/theme/presets.ts 语义变量注入）', () => {
+    const cssFiles = collectCssFiles(SRC_DIR)
+    expect(cssFiles.length).toBeGreaterThanOrEqual(2)
+    const findings: string[] = []
+    for (const file of cssFiles) {
+      const css = fs.readFileSync(file, 'utf8')
+      const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '')
+      const hardcoded = stripped.match(/#[0-9a-fA-F]{3,8}\b|rgba?\s*\(/g) ?? []
+      for (const token of hardcoded) {
+        findings.push(`${path.relative(SRC_DIR, file)}: ${token}`)
+      }
+    }
+    expect(findings).toEqual([])
   })
 
   it('全部内置预设（含吸收的剪贴板经典配色）标识唯一且正文与代码块均满足 WCAG AA 对比度', () => {

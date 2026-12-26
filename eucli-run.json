@@ -1,5 +1,5 @@
 {
-  "$comment": "v5-reference-app-go 统一动作清单（eucli-run.json）：对齐 eucli-repo-base@0.1.0 + eucli-test-base@0.1.0 纯 Go 底座，挂载前端/Rust/原生 CDP 桌面插件原子；重型真机验收默认经 ci-route 路由云端 CI 并保留 *-local 本机兜底。",
+  "$comment": "v5-reference-app-go 统一动作清单（eucli-run.json）：对齐 eucli-repo-base@0.1.0 + eucli-test-base@0.5.0 纯 Go 底座，挂载前端/Rust/原生 CDP 桌面插件原子；重型真机验收默认经 ci-route 路由云端 CI 并保留 *-local 本机兜底。",
   "actions": {
     "package": {
       "command": "pnpm run --silent build:app:package",
@@ -32,6 +32,14 @@
     "atom-verify-isolation": "go -C .dev-tools run ./cmd/verify-isolation --root ..",
     "atom-verify-testdata": "go -C .dev-tools run ./cmd/verify-testdata --root ..",
     "atom-verify-repro-build": "go -C .dev-tools run ./cmd/verify-repro-build --root .. --module-dir backend-go --pkg . --probe-arg --help",
+    "atom-verify-benchmark": "go -C .dev-tools run ./cmd/verify-benchmark --root ..",
+    "atom-verify-functional": "go -C .dev-tools run ./cmd/verify-functional",
+    "atom-verify-service-auth": "go -C .dev-tools run ./cmd/verify-service-auth",
+    "atom-verify-data-migration": "go -C .dev-tools run ./cmd/verify-data-migration",
+    "atom-verify-extension-install": "go -C .dev-tools run ./cmd/verify-extension-install",
+    "atom-verify-subprocess-safety": "go -C .dev-tools run ./cmd/verify-subprocess-safety",
+    "atom-verify-security-policy": "go -C .dev-tools run ./cmd/verify-security-policy",
+    "atom-verify-build-cache": "go -C .dev-tools run ./cmd/verify-build-cache",
     "atom-app-isolation": "node .dev-tools/general-verification-tools/verify-app-isolation/run.mjs",
     "atom-app-testdata": "node .dev-tools/general-verification-tools/verify-app-testdata/run.mjs",
     "atom-ui-light": "node .dev-tools/general-verification-tools/verify-ui-light/run.mjs",
@@ -41,8 +49,9 @@
     "verify-unit": "go -C .dev-tools run ./cmd/run-actions --root .. atom-test-devtools atom-test-go atom-test-rust atom-test-build atom-test-unit atom-test-property atom-test-app-plugins",
     "verify-ui-fast": "go -C .dev-tools run ./cmd/run-actions --root .. atom-ui-light atom-ui-property",
     "verify-fast": "go -C .dev-tools run ./cmd/run-actions --root .. verify-static verify-unit",
+    "verify-placeholders": "go -C .dev-tools run ./cmd/run-actions --root .. atom-verify-functional atom-verify-service-auth atom-verify-data-migration atom-verify-extension-install atom-verify-subprocess-safety atom-verify-security-policy atom-verify-build-cache",
     "verify-instances": "go -C .dev-tools run ./cmd/ci-route --root .. --action verify-instances --local-action verify-instances-local",
-    "verify-instances-local": "go -C .dev-tools run ./cmd/run-actions --root .. atom-verify-isolation atom-verify-testdata atom-verify-repro-build atom-app-isolation atom-app-testdata verify-ui-fast atom-desktop-silent",
+    "verify-instances-local": "go -C .dev-tools run ./cmd/run-actions --root .. atom-verify-isolation atom-verify-testdata atom-verify-repro-build atom-verify-benchmark verify-placeholders atom-app-isolation atom-app-testdata verify-ui-fast atom-desktop-silent",
     "verify-all": "go -C .dev-tools run ./cmd/ci-route --root .. --action verify-all --local-action verify-all-local",
     "verify-all-local": "go -C .dev-tools run ./cmd/run-actions --root .. verify-static verify-unit verify-instances-local",
     "ci-status": "gh run list --limit 5",

@@ -2,6 +2,13 @@
 
 本仓库遵循三段式语义化版本规范（`MAJOR.MINOR.PATCH`），每次发版同步打对应 `vX.Y.Z` Git 标签并在本文件记录面向下游应用模板的变更摘要。
 
+## [0.2.0] - 2026-12-26
+
+- 对齐上游 `eucli-test-base@0.5.0` 纯标准库 Go 治理与验证底座，并将本模板仓版本推进至 `0.2.0`（全仓 6 处版本清单同步更新）。
+- 升级 `verify-test-system` 元自检：接入跨语言单文件行数上限门禁 `SIZE-01`（生产代码 `<= 1000` 行 / 测试代码 `<= 1500` 行）、反模式门禁 `AP-01`（拦截硬编码一刀切超时字面量）、多栈 Lint 配置门禁 `LINT-09/10/11`、工作流并发与分支触发门禁 `CI-01/02` 及仓根 `tools/`/`plugins/` 同级隔离 `ISO-02`。
+- 升级 `common/toolutil`（`PlaceholderSpec` / `RunPlaceholder`）、`common/localinst`（基线回归比对与 Unix 进程组 `SIGKILL` 清扫）、`common/actionrunner`（可复用 `RunShell`）及 `verify-repro-build`（支持 `--build-cmd` 通用归档逐项比对）；新增性能基准原子 `verify-benchmark`（`atom-verify-benchmark`）及 7 颗按仓定制可运行占位入口（通过 `verify-placeholders` 接入 `verify-instances-local`，已实装的前端治理不设重复占位）。
+- 按高内聚职责将原 1656 行单体 `src/styles.css` 拆分为 `src/styles/{base,settings-controls,theme-editor,wallpaper-modal,overlays-widgets}.css` 并通过 `src/styles.css` 顺序聚合导入（生产构建 CSS 产物逐字节不变），同步将 `src/theme/theme.test.ts` 零硬编码色值棘轮升级为递归扫描 `src/` 下全部 CSS 文件；修复 3 处原生 CDP 验证插件中满足 `AP-01` 约束的探活超时预算常量。
+
 ## [0.1.2] - 2026-12-25
 
 - 接入 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.1.0` 模板三段式版本印记体系（新增 `eucli-templates.json`、`CHANGELOG.md` 并将 `eucli-templates.json` `self.version` 纳入仓内版本一致性校验）。
