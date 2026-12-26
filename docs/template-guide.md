@@ -25,5 +25,5 @@
 - **多预设可调视角壁纸系统**：前端由 `src/wallpaper/` 提供内置与本地上传多预设壁纸、独立视角记忆与背景/顶栏融合调节；Go 侧车 `backend-go/wallpaper.go` 负责将本地壁纸原子落盘至 `<dataDir>/wallpapers/` 并通过 `reference.wallpaper.*` RPC 读写删除。
 - **统一悬浮反馈与零跳变 UI 规范**：全局统一经 `src/feedback/` 在中下方悬浮渲染提示、错误与进度（零 `useEffect`、零原生定时器、零布局跳变），并由 `verify-ui-light` 与 `verify-ui-property` 硬断言校验。
 - **全局隐形轨道悬浮滚动条与带轨数值滑动条**：内容区滚动条默认释放 0px 原生轨道并由 `src/scrollbar/` 自动附着纯色悬浮滑块；数值调节统一使用 `src/components/RangeSlider.tsx`。
-- **纯 Go 治理底座与三语言静态门禁**：`.dev-tools/` 采用 `eucli-test-base@0.5.0` 纯标准库 Go 底座（含 `verify-test-system`、`verify-repro-build`、`verify-benchmark`、`verify-doc-check`、`verify-secret-scan`、`verify-static-lint`、`eucli-testdata`、`run-actions`、`ci-route` 及按仓定制可运行占位入口），并在 `general-verification-tools/` 挂载前端/Rust 静态检查插槽与原生 CDP 桌面实机验收插件。
+- **纯 Go 治理底座与三语言静态门禁**：`.dev-tools/` 采用 `eucli-test-base@0.6.0` 纯标准库 Go 底座（含 `verify-test-system`、`verify-repro-build`、`verify-benchmark`、`verify-doc-check`、`verify-secret-scan`、`verify-static-lint`、`eucli-testdata`、`run-actions`、`ci-route` 及按仓定制可运行占位入口），并在 `general-verification-tools/` 挂载前端/Rust 静态检查插槽与原生 CDP 桌面实机验收插件。
 - **三层自包含云端发布边界**：应用侧只维护 `fw-app.json`、`fw-app.build.json`、`build:app:package` 与纯手动触发的薄壳 `.github/workflows/release.yml`（调用 `eucli-projects/fast-window-release-workflows`），仓内不自建发布引擎，不持有远端凭据。

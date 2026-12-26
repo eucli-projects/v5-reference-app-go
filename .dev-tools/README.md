@@ -2,7 +2,7 @@
 
 # `.dev-tools`：开发工具、纯 Go 治理底座与分支适配器
 
-本目录与产品源码及正式发版链路物理隔离。通用测试与治理底座对齐 `eucli-test-base@0.5.0`（纯标准库 Go 模块 `v5-reference-app-go-devtools`，零第三方依赖）；前端/Rust 静态检查插槽、原生 CDP 界面与桌面实机验证插件及 `dev-preview` 挂载在同一隔离区内协同工作。
+本目录与产品源码及正式发版链路物理隔离。通用测试与治理底座对齐 `eucli-test-base@0.6.0`（纯标准库 Go 模块 `v5-reference-app-go-devtools`，零第三方依赖）；前端/Rust 静态检查插槽、原生 CDP 界面与桌面实机验证插件及 `dev-preview` 挂载在同一隔离区内协同工作。
 
 ## 目录导航
 
@@ -37,6 +37,8 @@
 | [cmd/verify-subprocess-safety/](cmd/verify-subprocess-safety/README.md) | 子进程限流与进程树安全终止 |
 | [cmd/verify-security-policy/](cmd/verify-security-policy/README.md) | 安全策略判定验证 |
 | [cmd/verify-build-cache/](cmd/verify-build-cache/README.md) | 云端构建缓存配置与同仓互通 |
+| [cmd/verify-path-centralization/](cmd/verify-path-centralization/README.md) | 路径与文件名函数化归口（去硬拼接） |
+| [cmd/verify-visual-tokens/](cmd/verify-visual-tokens/README.md) | 视觉色号与间距设计令牌化（去硬编码） |
 
 ## 自测
 

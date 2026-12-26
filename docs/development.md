@@ -2,7 +2,7 @@
 
 # 开发、构建与测试
 
-本应用采用 Tauri v2（Rust）+ React/Vite（pnpm）+ Go sidecar 架构，开发与治理底座对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.5.0`。完整脚本清单以 `package.json` 为准，应用声明以 `fw-app.json` 为准，模板版本印记以 `eucli-templates.json` 为准。
+本应用采用 Tauri v2（Rust）+ React/Vite（pnpm）+ Go sidecar 架构，开发与治理底座对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.6.0`。完整脚本清单以 `package.json` 为准，应用声明以 `fw-app.json` 为准，模板版本印记以 `eucli-templates.json` 为准。
 
 如需自定义输出目录或多实例并行调试，先看 [dev/README.md](../dev/README.md) 与 [launch/README.md](../launch/README.md)。
 
