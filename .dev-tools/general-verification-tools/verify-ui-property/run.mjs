@@ -43,6 +43,7 @@ const FAILURE_SCREENSHOT_NAME = 'ui-property-failure.png'
 
 const DEFAULT_SEED = 20261210
 const DEFAULT_STEPS = 20
+const DEV_ENDPOINT_PROBE_TIMEOUT_MS = 5_000
 const MIN_STEPS = 1
 const MAX_STEPS = 500
 const SEED_LIMIT = Number.MAX_SAFE_INTEGER
@@ -543,7 +544,7 @@ async function runVerification(options) {
         try {
           const response = await fetch(`http://127.0.0.1:${webPort}${DEV_ENDPOINT_ROUTE}`, {
             cache: 'no-store',
-            signal: AbortSignal.timeout(5_000),
+            signal: AbortSignal.timeout(DEV_ENDPOINT_PROBE_TIMEOUT_MS),
           })
           return response.ok ? await response.json() : null
         } catch {

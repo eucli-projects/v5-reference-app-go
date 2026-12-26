@@ -1,6 +1,6 @@
 # v5-reference-app-go
 
-Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前端 + Go sidecar 架构），全面对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.1.0` 开发治理底座。
+Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前端 + Go sidecar 架构），全面对齐 `eucli-repo-base@0.1.0` 与 `eucli-test-base@0.5.0` 开发治理底座。
 
 **职责边界**
 - 负责：提供不含具体业务的标准 v5 桌面壳、Go 侧车通路、多实例启动与非默认覆写可见性、构建目录隔离、三语言静态治理门禁、纯标准库 Go 测试底座与原生 CDP 桌面实机验收插件，作为复制创建新 v5 应用的标准母版。
@@ -35,19 +35,34 @@ Fast Window v5 独立桌面应用纯白板模板（Tauri v2 壳 + React/Vite 前
 | [测试数据生成器 (`eucli-testdata`)](.dev-tools/cmd/eucli-testdata/README.md) | 纯标准库 Go 确定性测试数据生成器：基底、定向注入、压力批次、冻结异常样本与安全回收 | 铺设隔离测试数据或扩展造数主题时 |
 | [本地隔离预览启动器 (`dev-preview`)](.dev-tools/dev-preview/README.md) | 本地隔离桌面预览启动器：按预设灌数、分配 CDP 端口、支持静默启动与退出回收 | 一键拉起本地隔离桌面预览或联调时 |
 
-### 三、基础底座验证原子（`eucli-test-base@0.1.0` 纯标准库 Go）
+### 三、基础底座验证原子（`eucli-test-base@0.5.0` 纯标准库 Go）
 
 | 验证原子 | 干嘛的 | 覆盖边界 |
 | --- | --- | --- |
 | [verify-static-lint](.dev-tools/cmd/verify-static-lint/README.md) | Go 静态门禁原子 | `.dev-tools` 与 `backend-go` 的 `gofmt`、`go build`、`go vet`、`golangci-lint`（14 项 v2 基线 + `depguard` + `forbidigo`） |
 | [verify-secret-scan](.dev-tools/cmd/verify-secret-scan/README.md) | 静态密钥扫描原子 | 工作区、暂存区与全量历史 `gitleaks` 脱敏扫描及运行时陷阱负向反证 |
 | [verify-doc-check](.dev-tools/cmd/verify-doc-check/README.md) | 静态文档体检原子 | `edm` 严格模式死链、野文档、根 `README.md` 一跳硬门禁与双项负向反证 |
-| [verify-test-system](.dev-tools/cmd/verify-test-system/README.md) | 测试体系合规元自检原子 | 37 条硬规范（导入隔离、模板印记 `TPL-01`、Lint/密钥/Git/CI 配置、文档树与确定性约束） |
+| [verify-test-system](.dev-tools/cmd/verify-test-system/README.md) | 测试体系合规元自检原子 | 全量硬规范（导入与 `tools/`/`plugins/` 同级隔离 `ISO-02`、单文件行数上限 `SIZE-01`、超时反模式 `AP-01`、多栈 Lint `LINT-09/10/11`、模板印记 `TPL-01`、工作流 `CI-01/02`、密钥/Git/文档树与确定性约束） |
 | [verify-isolation](.dev-tools/cmd/verify-isolation/README.md) | 底座自隔离与进程树自检原子 | 并发隔离、目录锁与端口冲突拒绝、参数优先级、孙进程树清零与工作区零污染 |
 | [verify-testdata](.dev-tools/cmd/verify-testdata/README.md) | 造数契约自检原子 | 确定性字节指纹、`--append` 防重保旧、受保护路径守卫与 `clean` 安全回收 |
-| [verify-repro-build](.dev-tools/cmd/verify-repro-build/README.md) | 可复现构建验收原子 | `backend-go` 侧车双独立输出目录与独立编译缓存 SHA-256 逐字节一致与探针校验 |
+| [verify-repro-build](.dev-tools/cmd/verify-repro-build/README.md) | 可复现构建验收原子 | 默认核验 `backend-go` 侧车双独立缓存 SHA-256 逐字节一致，支持 `--build-cmd` 通用归档逐项差异定位 |
+| [verify-benchmark](.dev-tools/cmd/verify-benchmark/README.md) | 性能基准与基线回归原子 | 预热 + 多轮采样中位数/P95 绝对耗时阈值与基线 JSON 回归退化双重门禁 |
 
-### 四、应用栈与原生 CDP 桌面实机插件原子（[应用验证插件](.dev-tools/general-verification-tools/README.md)）
+### 四、按仓定制可运行占位入口（`verify-placeholders`）
+
+下列入口由 `eucli-test-base@0.5.0` 承接并接入 `verify-instances-local`，默认运行打印适用条件与补全/删除指引（前端治理及状态刷新已由下文应用验证插件实装，不设重复占位）：
+
+| 占位入口 | 对应主题 | 什么时候翻阅 |
+| --- | --- | --- |
+| [verify-functional](.dev-tools/cmd/verify-functional/README.md) | 功能正确性验证 | 下游业务应用落地核心契约、异常分支与回归测试时 |
+| [verify-service-auth](.dev-tools/cmd/verify-service-auth/README.md) | 服务启动与鉴权访问隔离 | 应用扩展常驻服务端/本地 HTTP/IPC 鉴权验收时 |
+| [verify-data-migration](.dev-tools/cmd/verify-data-migration/README.md) | 数据迁移与故障恢复安全 | 应用引入多步存储演进与备份回滚验收时 |
+| [verify-extension-install](.dev-tools/cmd/verify-extension-install/README.md) | 扩展安装、更新与破包拦截 | 应用新增动态插件/扩展宿主能力时 |
+| [verify-subprocess-safety](.dev-tools/cmd/verify-subprocess-safety/README.md) | 子进程限流与进程树安全终止 | 业务代码派生外部子进程需验截断限流与防洪时 |
+| [verify-security-policy](.dev-tools/cmd/verify-security-policy/README.md) | 安全策略判定验证 | 业务包含命令安全分析、路径守卫或权限过滤引擎时 |
+| [verify-build-cache](.dev-tools/cmd/verify-build-cache/README.md) | 云端构建缓存配置与同仓互通 | 核对日常 CI 与发版流跨栈构建缓存复用与隔离时 |
+
+### 五、应用栈与原生 CDP 桌面实机插件原子（[应用验证插件](.dev-tools/general-verification-tools/README.md)）
 
 | 验证原子 | 干嘛的 | 覆盖边界 |
 | --- | --- | --- |

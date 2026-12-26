@@ -40,6 +40,7 @@ const SIDECAR_EXE_NAME = IS_WINDOWS ? 'v5-reference-app-go-backend.exe' : 'v5-re
 const SCREENSHOT_NAME = 'ui-light-verified.png'
 const REPORT_NAME = 'verify-ui-light.report.json'
 const SMOKE_MESSAGE = 'ui-light-smoke-persisted-01'
+const DEV_ENDPOINT_PROBE_TIMEOUT_MS = 5_000
 
 const HELP_TEXT = `轻量快检档界面自动化验收（verify-ui-light）
 
@@ -261,7 +262,7 @@ const WALLPAPER_EDITOR_LAYOUT_EXPRESSION = `(() => {
   }
 })()`
 
-async function waitForDevEndpoint(webPort, dataDir, harness) {
+async function waitForDevEndpoint(webPort, dataDir, harness, probeTimeoutMs = DEV_ENDPOINT_PROBE_TIMEOUT_MS) {
   const url = `http://127.0.0.1:${webPort}${DEV_ENDPOINT_ROUTE}`
   return waitForCondition(
     'dev-web 开发桥接端点',
@@ -271,7 +272,7 @@ async function waitForDevEndpoint(webPort, dataDir, harness) {
       }
       let response
       try {
-        response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(5_000) })
+        response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(probeTimeoutMs) })
       } catch {
         return null
       }

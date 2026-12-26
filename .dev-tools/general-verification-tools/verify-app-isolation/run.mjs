@@ -40,6 +40,7 @@ const SIDECAR_EXE_NAME = IS_WINDOWS ? 'v5-reference-app-go-backend.exe' : 'v5-re
 const APP_EXE_NAME = 'v5-reference-app-go.exe'
 const APP_DIR_CANDIDATES = ['dist-app/v5-windows/package', 'dist-app/v5-windows-dev/package']
 const APP_PAGE_URL_PREFIXES = ['http://tauri.localhost', 'http://127.0.0.1']
+const AUTH_PROBE_TIMEOUT_MS = 5_000
 
 const HELP_TEXT = `应用级隔离自检器（verify-app-isolation）
 
@@ -204,9 +205,9 @@ async function rpcCall(wsUrl, token, method, params = {}) {
   })
 }
 
-async function httpStatusWithToken(port, token) {
+async function httpStatusWithToken(port, token, timeoutMs = AUTH_PROBE_TIMEOUT_MS) {
   const response = await fetch(`http://127.0.0.1:${port}/?token=${encodeURIComponent(token)}`, {
-    signal: AbortSignal.timeout(5_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   return response.status
 }

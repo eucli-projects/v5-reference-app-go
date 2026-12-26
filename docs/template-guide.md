@@ -21,9 +21,9 @@
 
 - **双模与单实例壳（含自身窗口记忆与非默认覆写可见性）**：FW 宿主控制服务（动态端口 + 随机 token）、按 `desktop_identifier` 隔离的单实例锁、standalone 托盘与统一 shutdown 顺序；外壳在 `<instance_root>/window-bounds.json` 自动原子持久化窗口边界；存在任意非默认覆写（`--instance` / `--data-dir` / `--backend-port` / `--cdp-port` 等）时，顶栏与设置页清晰展示覆写值、来源与真实默认目录。
 - **配置与目录隔离**：`launch/launch.local.json` 控制多实例与数据目录，`dev/dev.local.json` 控制编译与打包输出路径，正式包永不含本地配置。
-- **集中式多预设颜色系统**：全部主题预设集中定义于 `src/theme/presets.ts`（默认「玫瑰晨雾 `rose-pine-dawn`」，内置 17 套浅/深色预设），经 `src/theme/derive.ts` 自动派生完整 `--reference-*` 语义色并保证 WCAG 对比度；`src/styles.css` 严禁硬编码 `#hex`/`rgba()` 色值（由 `src/theme/theme.test.ts` 棘轮守护）。
+- **集中式多预设颜色系统**：全部主题预设集中定义于 `src/theme/presets.ts`（默认「玫瑰晨雾 `rose-pine-dawn`」，内置 17 套浅/深色预设），经 `src/theme/derive.ts` 自动派生完整 `--reference-*` 语义色并保证 WCAG 对比度；`src/styles.css` 及 `src/styles/*.css` 严禁硬编码 `#hex`/`rgba()` 色值（由 `src/theme/theme.test.ts` 棘轮守护）。
 - **多预设可调视角壁纸系统**：前端由 `src/wallpaper/` 提供内置与本地上传多预设壁纸、独立视角记忆与背景/顶栏融合调节；Go 侧车 `backend-go/wallpaper.go` 负责将本地壁纸原子落盘至 `<dataDir>/wallpapers/` 并通过 `reference.wallpaper.*` RPC 读写删除。
 - **统一悬浮反馈与零跳变 UI 规范**：全局统一经 `src/feedback/` 在中下方悬浮渲染提示、错误与进度（零 `useEffect`、零原生定时器、零布局跳变），并由 `verify-ui-light` 与 `verify-ui-property` 硬断言校验。
 - **全局隐形轨道悬浮滚动条与带轨数值滑动条**：内容区滚动条默认释放 0px 原生轨道并由 `src/scrollbar/` 自动附着纯色悬浮滑块；数值调节统一使用 `src/components/RangeSlider.tsx`。
-- **纯 Go 治理底座与三语言静态门禁**：`.dev-tools/` 采用 `eucli-test-base@0.1.0` 纯标准库 Go 底座（含 37 条元自检规则 `verify-test-system`、`verify-repro-build`、`verify-doc-check`、`verify-secret-scan`、`verify-static-lint`、`eucli-testdata`、`run-actions`、`ci-route`），并在 `general-verification-tools/` 挂载前端/Rust 静态检查插槽与原生 CDP 桌面实机验收插件。
+- **纯 Go 治理底座与三语言静态门禁**：`.dev-tools/` 采用 `eucli-test-base@0.5.0` 纯标准库 Go 底座（含 `verify-test-system`、`verify-repro-build`、`verify-benchmark`、`verify-doc-check`、`verify-secret-scan`、`verify-static-lint`、`eucli-testdata`、`run-actions`、`ci-route` 及按仓定制可运行占位入口），并在 `general-verification-tools/` 挂载前端/Rust 静态检查插槽与原生 CDP 桌面实机验收插件。
 - **三层自包含云端发布边界**：应用侧只维护 `fw-app.json`、`fw-app.build.json`、`build:app:package` 与纯手动触发的薄壳 `.github/workflows/release.yml`（调用 `eucli-projects/fast-window-release-workflows`），仓内不自建发布引擎，不持有远端凭据。
