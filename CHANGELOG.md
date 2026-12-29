@@ -2,6 +2,13 @@
 
 本仓库遵循三段式语义化版本规范（`MAJOR.MINOR.PATCH`），每次发版同步打对应 `vX.Y.Z` Git 标签并在本文件记录面向下游应用模板的变更摘要。
 
+## [0.6.0] - 2026-12-29
+
+- 新增一键模板初始化与 SVG 全套桌面图标生成工具链（零额外第三方依赖，内置于 `scripts/` 并同步登记至 `package.json` 与 `eucli-run.json`）：
+  - `scripts/init-from-template.mjs`（`pnpm run apps:init` / `eucli-run init-from-template`）：一键改写全仓身份标识、开发端口、RPC/CSS/环境变量前缀、双 Go 模块名、`eucli-templates.json` 上游印记与统一初始版本，并强制要求传入新应用 SVG 代码（`--svg` / `--svg-file` / `--svg-stdin`），自动写入 `assets/icon.svg` 并光栅化生成全套 6 份 Tauri 桌面图标；内置残余模板标识自检、防误覆写守卫与 `--dry-run` 零写盘预演。
+  - `scripts/sync-app-icons.mjs`（`pnpm run apps:icons` / `eucli-run sync-icons`）：基于仓内原生 CDP 浏览器光栅化与纯 Node 缓冲区 PNG-in-ICO / Apple ICNS 编码器，供模板与下游应用随时从 SVG 单源重新生成全套 6 份桌面图标。
+- 补齐 `scripts/tests/v5-app-icons.test.mjs` 与 `scripts/tests/v5-template-init.test.mjs` 完整单测与真实模板副本端到端测试（覆盖真实无头浏览器图标生成与改名后双 Go 模块编译单测），并同步更新根 `README.md` 与 `docs/template-guide.md` 说明入口。
+
 ## [0.5.0] - 2026-12-26
 
 - 对齐上游 `eucli-test-base@0.8.0` 并将本模板仓统一版本推进至 `0.5.0`（全仓 6 处版本清单同步更新）。

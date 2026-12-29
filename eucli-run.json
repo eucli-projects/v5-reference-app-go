@@ -14,6 +14,8 @@
     "secret-scan": "gitleaks dir --config .gitleaks.toml --redact .",
     "version-check": "node scripts/bump-app-version.mjs --check",
     "version-dry": "node scripts/bump-app-version.mjs --dry-run",
+    "init-from-template": "node scripts/init-from-template.mjs",
+    "sync-icons": "node scripts/sync-app-icons.mjs",
     "testdata-list": "go -C .dev-tools run ./cmd/eucli-testdata list",
     "dev-preview": "node .dev-tools/dev-preview/run.mjs",
     "atom-static-lint": "go -C .dev-tools run ./cmd/verify-static-lint --root ..",
