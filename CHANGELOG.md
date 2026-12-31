@@ -2,6 +2,11 @@
 
 本仓库遵循三段式语义化版本规范（`MAJOR.MINOR.PATCH`），每次发版同步打对应 `vX.Y.Z` Git 标签并在本文件记录面向下游应用模板的变更摘要。
 
+## [0.6.1] - 2026-12-31
+
+- 优化 `.github/workflows/ci.yml` 与 `.github/workflows/release.yml` 的 `actions/setup-go` 配置：由精确读取 `go-version-file: .dev-tools/go.mod` 改为向上兼容范围 `go-version: '^1.24.0'`，在云端构建机直接命中预装 Go 工具链，省去每次现场下载解压耗时。
+- 在 `src-tauri/Cargo.toml` 启用 `[profile.release.build-override] opt-level = 2`，加速 Tauri 编译期内嵌前端资源的 Brotli 压缩，显著缩短桌面发版耗时。
+
 ## [0.6.0] - 2026-12-29
 
 - 新增一键模板初始化与 SVG 全套桌面图标生成工具链（零额外第三方依赖，内置于 `scripts/` 并同步登记至 `package.json` 与 `eucli-run.json`）：

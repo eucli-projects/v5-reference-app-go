@@ -43,7 +43,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: .dev-tools/go.mod
+          go-version: '^1.24.0'
           cache-dependency-path: backend-go/go.sum
 
       - name: Setup Rust toolchain
