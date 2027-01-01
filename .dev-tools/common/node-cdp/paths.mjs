@@ -42,8 +42,64 @@ export function samePath(left, right) {
   return normalizePath(left) === normalizePath(right)
 }
 
+export const STAGED_RUNTIME_TOP_LEVEL_ENTRIES = Object.freeze([
+  'data',
+  'webview2',
+  'window-bounds.json',
+  'single-instance.json',
+  'launch.local.json',
+])
+
 export function isWithin(parent, child) {
   const base = normalizePath(parent).replace(/\/+$/, '')
   const target = normalizePath(child).replace(/\/+$/, '')
   return target === base || target.startsWith(`${base}/`)
+}
+
+const APP_MANIFEST_FILE = 'fw-app.json'
+
+function readManifestExemptedTopLevelNames(sourceRoot) {
+  const manifestPath = path.join(sourceRoot, APP_MANIFEST_FILE)
+  if (!fs.existsSync(manifestPath)) return new Set()
+  let manifest
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  } catch (error) {
+    throw new Error(`读取源目录 ${APP_MANIFEST_FILE} 失败（${manifestPath}）：${error.message}`)
+  }
+  const exempted = new Set()
+  if (!Array.isArray(manifest?.reservedNameExemptions)) return exempted
+  for (const item of manifest.reservedNameExemptions) {
+    const name = typeof item?.name === 'string' ? item.name.trim().toLowerCase() : ''
+    if (name && name !== '.' && name !== '..' && !name.includes('/') && !name.includes('\\')) {
+      exempted.add(name)
+    }
+  }
+  return exempted
+}
+
+/**
+ * Copy a flat portable staged app directory into an isolated run directory,
+ * skipping top-level runtime state entries (except any explicitly exempted in fw-app.json reservedNameExemptions)
+ * so prior local runs never contaminate isolated instances.
+ */
+export function copyStagedAppDir(sourceDir, targetDir, { skipTopLevelEntries = STAGED_RUNTIME_TOP_LEVEL_ENTRIES } = {}) {
+  const sourceRoot = path.resolve(sourceDir)
+  const exemptedNames = readManifestExemptedTopLevelNames(sourceRoot)
+  const skipSet = new Set()
+  for (const entry of skipTopLevelEntries) {
+    const normalized = String(entry || '').trim().toLowerCase()
+    if (normalized && !exemptedNames.has(normalized)) {
+      skipSet.add(normalized)
+    }
+  }
+  fs.cpSync(sourceRoot, targetDir, {
+    recursive: true,
+    filter: (src) => {
+      const rel = path.relative(sourceRoot, src)
+      if (!rel || rel === '.') return true
+      const top = rel.split(path.sep)[0].toLowerCase()
+      return !skipSet.has(top)
+    },
+  })
 }

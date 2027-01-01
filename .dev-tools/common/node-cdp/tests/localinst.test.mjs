@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { KEY_MAP, parseHasTextSelector } from '../cdp.mjs'
 import { assertWorkspaceClean, captureWorkspaceSnapshot } from '../git-guard.mjs'
-import { canonicalPath, isWithin, samePath } from '../paths.mjs'
+import { canonicalPath, copyStagedAppDir, isWithin, samePath } from '../paths.mjs'
 import { isPortListening, occupyLoopbackPort, reserveLoopbackPorts, waitForPortClosed } from '../ports.mjs'
 import { assertSentinelClean, buildIsolatedEnv, createSentinelHome } from '../sentinel.mjs'
 import { createSession } from '../session.mjs'
@@ -19,6 +19,77 @@ test('paths: canonicalPath handles non-existent children and isWithin / samePath
     assert.equal(isWithin(canon, nestedCanon), true)
     assert.equal(samePath(nested, nestedCanon), true)
     assert.equal(isWithin(nestedCanon, canon), false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('paths: copyStagedAppDir copies flat app binaries and skips top-level runtime state entries', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'localinst-copy-staged-'))
+  try {
+    const src = path.join(root, 'staged')
+    const dst = path.join(root, 'isolated')
+    fs.mkdirSync(path.join(src, 'assets'), { recursive: true })
+    fs.mkdirSync(path.join(src, 'data', 'nested'), { recursive: true })
+    fs.mkdirSync(path.join(src, 'webview2', 'EBWebView'), { recursive: true })
+
+    fs.writeFileSync(path.join(src, 'v5-reference-app-go.exe'), 'exe', 'utf8')
+    fs.writeFileSync(path.join(src, 'v5-reference-app-go-backend.exe'), 'sidecar', 'utf8')
+    fs.writeFileSync(path.join(src, 'fw-app.json'), '{}', 'utf8')
+    fs.writeFileSync(path.join(src, 'assets', 'icon.svg'), '<svg/>', 'utf8')
+    fs.writeFileSync(path.join(src, 'data', 'nested', 'settings.json'), '{}', 'utf8')
+    fs.writeFileSync(path.join(src, 'webview2', 'EBWebView', 'cache.bin'), 'cache', 'utf8')
+    fs.writeFileSync(path.join(src, 'window-bounds.json'), '{}', 'utf8')
+    fs.writeFileSync(path.join(src, 'single-instance.json'), '{}', 'utf8')
+    fs.writeFileSync(path.join(src, 'launch.local.json'), '{}', 'utf8')
+
+    copyStagedAppDir(src, dst)
+
+    assert.equal(fs.existsSync(path.join(dst, 'v5-reference-app-go.exe')), true)
+    assert.equal(fs.existsSync(path.join(dst, 'v5-reference-app-go-backend.exe')), true)
+    assert.equal(fs.existsSync(path.join(dst, 'fw-app.json')), true)
+    assert.equal(fs.existsSync(path.join(dst, 'assets', 'icon.svg')), true)
+    assert.equal(fs.existsSync(path.join(dst, 'data')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'webview2')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'window-bounds.json')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'single-instance.json')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'launch.local.json')), false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('paths: copyStagedAppDir preserves top-level dirs exempted in fw-app.json reservedNameExemptions', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'localinst-copy-exempted-'))
+  try {
+    const src = path.join(root, 'staged')
+    const dst = path.join(root, 'isolated')
+    fs.mkdirSync(path.join(src, 'data', 'assets'), { recursive: true })
+    fs.mkdirSync(path.join(src, 'webview2', 'EBWebView'), { recursive: true })
+
+    fs.writeFileSync(path.join(src, 'v5-reference-app-go.exe'), 'exe', 'utf8')
+    fs.writeFileSync(
+      path.join(src, 'fw-app.json'),
+      JSON.stringify({
+        id: 'sample',
+        reservedNameExemptions: [{ name: 'Data', reason: '应用只读运行资源目录' }],
+      }),
+      'utf8',
+    )
+    fs.writeFileSync(path.join(src, 'data', 'assets', 'bundle.bin'), 'runtime-data', 'utf8')
+    fs.writeFileSync(path.join(src, 'webview2', 'EBWebView', 'cache.bin'), 'cache', 'utf8')
+    fs.writeFileSync(path.join(src, 'window-bounds.json'), '{}', 'utf8')
+    fs.writeFileSync(path.join(src, 'single-instance.json'), '{}', 'utf8')
+    fs.writeFileSync(path.join(src, 'launch.local.json'), '{}', 'utf8')
+
+    copyStagedAppDir(src, dst)
+
+    assert.equal(fs.existsSync(path.join(dst, 'v5-reference-app-go.exe')), true)
+    assert.equal(fs.readFileSync(path.join(dst, 'data', 'assets', 'bundle.bin'), 'utf8'), 'runtime-data')
+    assert.equal(fs.existsSync(path.join(dst, 'webview2')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'window-bounds.json')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'single-instance.json')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'launch.local.json')), false)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

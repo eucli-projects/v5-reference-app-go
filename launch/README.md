@@ -16,7 +16,7 @@
 | 能力 | CLI 参数 | 环境变量 | `launch.local.json` 键 | 默认值 / 说明 |
 | --- | --- | --- | --- | --- |
 | 实例名 | `--instance <name>` | `V5_REFERENCE_APP_GO_INSTANCE` | `instance` | 无；指定后区分桌面标识与独立托盘 |
-| 实例根目录 | `--data-dir <abs-path>` | `V5_REFERENCE_APP_GO_DATA_DIR` | `dataDir` | 程序本体旁边；指定后 `data/`、`webview2/`、`window-bounds.json` 与 `single-instance.json` 全部收口在此目录内 |
+| 实例根目录 | `--data-dir <abs-path>` | `V5_REFERENCE_APP_GO_DATA_DIR` | `dataDir` | 程序本体所在目录（扁平便携布局，不按目录名跳级）；指定后 `data/`、`webview2/`、`window-bounds.json` 与 `single-instance.json` 全部收口在此目录内 |
 | 侧车端口 | `--backend-port <port>` | `V5_REFERENCE_APP_GO_BACKEND_PORT` | `backendPort` | `0`（动态分配）；或 `1024-65535` |
 | CDP 调试端口 | `--cdp-port <port>` | `V5_REFERENCE_APP_GO_CDP_PORT` | `cdpPort` | 无（仅开发配置或显式指定）；范围 `1024-65535` |
 

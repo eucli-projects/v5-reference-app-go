@@ -17,6 +17,7 @@ import {
   attachPageTarget,
   canonicalPath,
   clickSelector,
+  copyStagedAppDir,
   createSentinelHome,
   createSession,
   evaluate,
@@ -38,7 +39,7 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, '..', '..', '..')
 const IS_WINDOWS = process.platform === 'win32'
 const SIDECAR_EXE_NAME = IS_WINDOWS ? 'v5-reference-app-go-backend.exe' : 'v5-reference-app-go-backend'
 const APP_EXE_NAME = 'v5-reference-app-go.exe'
-const APP_DIR_CANDIDATES = ['dist-app/v5-windows/package', 'dist-app/v5-windows-dev/package']
+const APP_DIR_CANDIDATES = ['dist-app/v5-windows', 'dist-app/v5-windows-dev']
 const APP_PAGE_URL_PREFIXES = ['http://tauri.localhost', 'http://127.0.0.1']
 const AUTH_PROBE_TIMEOUT_MS = 5_000
 
@@ -434,7 +435,7 @@ async function verifyDesktopIsolation(session, sourceAppDir) {
   const appCopyB = path.join(session.tempDir, 'desktop-app-b')
   const appCopyPrec = path.join(session.tempDir, 'desktop-app-prec')
   for (const dir of [appCopyA, appCopyB, appCopyPrec]) {
-    fs.cpSync(sourceAppDir, dir, { recursive: true })
+    copyStagedAppDir(sourceAppDir, dir)
   }
 
   const dirA = canonicalPath(path.join(session.dataDir, 'desktop-alpha'))

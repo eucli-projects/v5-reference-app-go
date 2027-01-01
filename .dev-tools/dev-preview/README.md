@@ -25,7 +25,7 @@ go -C .dev-tools run ./cmd/run-actions --root .. dev-preview
 | `--instance <id>` | 显式实例 ID（仅字母/数字开头及 `.`、`_`、`-`） | 自动生成 |
 | `--data-dir <absPath>` | 显式隔离实例根目录（传入时退出不会删除） | 自动创建临时目录 |
 | `--keep-data` | 退出时保留自动创建的临时实例目录 | `false` |
-| `--no-build` | 跳过 `pnpm run build:app:dev`，复用 `dist-app/v5-windows-dev/package` | `false` |
+| `--no-build` | 跳过 `pnpm run build:app:dev`，复用 `dist-app/v5-windows-dev` | `false` |
 | `--exe <absPath>` | 显式指定 `v5-reference-app-go.exe` 路径（同目录需含 `v5-reference-app-go-backend.exe`，跳过构建） | 自动探测开发包 |
 | `--headless` | 静默隐藏窗口启动（`--fw-launched --fw-action hide`） | `false` |
 | `--cdp-port <0\|1024-65535>` | WebView2 CDP 端口（`0` 表示自动分配空闲回环端口） | `0` |
