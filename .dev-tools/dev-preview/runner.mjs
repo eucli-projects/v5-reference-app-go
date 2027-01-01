@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import {
   attachPageTarget,
   canonicalPath,
+  copyStagedAppDir,
   evaluate,
   fetchJson,
   listPageTargets,
@@ -27,7 +28,7 @@ const IS_WINDOWS = process.platform === 'win32'
 
 const APP_EXE_NAME = 'v5-reference-app-go.exe'
 const BACKEND_EXE_NAME = 'v5-reference-app-go-backend.exe'
-const DEFAULT_DEV_PACKAGE_REL = path.join('dist-app', 'v5-windows-dev', 'package')
+const DEFAULT_DEV_STAGE_REL = path.join('dist-app', 'v5-windows-dev')
 const TESTDATA_MANIFEST_FILE = '.eucli-testdata.json'
 const APP_PAGE_URL_PREFIXES = ['http://tauri.localhost', 'http://127.0.0.1']
 
@@ -175,7 +176,7 @@ async function resolveAppPackage(options, repoRoot, signalState) {
     return { sourceDir, exeName }
   }
 
-  const defaultPkgDir = path.join(repoRoot, DEFAULT_DEV_PACKAGE_REL)
+  const defaultPkgDir = path.join(repoRoot, DEFAULT_DEV_STAGE_REL)
   if (options.noBuild) {
     if (!hasAppPackage(defaultPkgDir)) {
       throw new Error(
@@ -518,7 +519,7 @@ export async function runDevPreview(options, { repoRoot = REPO_ROOT } = {}) {
 
     fs.mkdirSync(runTempRoot, { recursive: true })
     fs.mkdirSync(instRoot, { recursive: true })
-    fs.cpSync(sourceDir, appCopyDir, { recursive: true })
+    copyStagedAppDir(sourceDir, appCopyDir)
     logStderr(`已复制应用包到隔离目录：${appCopyDir}`)
 
     seedClientDataDir(clientDataDir, options, repoRoot)

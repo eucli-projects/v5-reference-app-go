@@ -42,8 +42,34 @@ export function samePath(left, right) {
   return normalizePath(left) === normalizePath(right)
 }
 
+export const STAGED_RUNTIME_TOP_LEVEL_ENTRIES = Object.freeze([
+  'data',
+  'webview2',
+  'window-bounds.json',
+  'single-instance.json',
+  'launch.local.json',
+])
+
 export function isWithin(parent, child) {
   const base = normalizePath(parent).replace(/\/+$/, '')
   const target = normalizePath(child).replace(/\/+$/, '')
   return target === base || target.startsWith(`${base}/`)
+}
+
+/**
+ * Copy a flat portable staged app directory into an isolated run directory,
+ * skipping top-level runtime state entries so prior local runs never contaminate isolated instances.
+ */
+export function copyStagedAppDir(sourceDir, targetDir, { skipTopLevelEntries = STAGED_RUNTIME_TOP_LEVEL_ENTRIES } = {}) {
+  const sourceRoot = path.resolve(sourceDir)
+  const skipSet = new Set(Array.from(skipTopLevelEntries, (entry) => String(entry || '').toLowerCase()))
+  fs.cpSync(sourceRoot, targetDir, {
+    recursive: true,
+    filter: (src) => {
+      const rel = path.relative(sourceRoot, src)
+      if (!rel || rel === '.') return true
+      const top = rel.split(path.sep)[0].toLowerCase()
+      return !skipSet.has(top)
+    },
+  })
 }

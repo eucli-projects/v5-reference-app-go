@@ -12,8 +12,8 @@
 pnpm run tauri:dev           # 开发启动（前端端口按环境变量或 launch/launch.local.json 对齐）
 pnpm run build:backend       # 编译 Go sidecar
 pnpm run build:ui            # backend + vite + resources
-pnpm run build:app:dev       # 装配开发态程序目录
-pnpm run build:app           # 装配正式态程序目录
+pnpm run build:app:dev       # 装配开发态扁平便携目录（dist-app/v5-windows-dev，逐文件覆盖保用户数据）
+pnpm run build:app           # 装配正式态扁平便携目录（dist-app/v5-windows，逐文件覆盖保用户数据）
 pnpm run apps:version:check  # 校验 package / tauri / Cargo / eucli-templates.json 版本一致性
 ```
 
@@ -21,7 +21,7 @@ pnpm run apps:version:check  # 校验 package / tauri / Cargo / eucli-templates.
 
 桌面壳与 Go 侧车均支持零改代码参数化自隔离，优先级严格遵循 `CLI > Env > launch.local.json > 默认值`（详细参数表见 [launch/README.md](../launch/README.md)）：
 
-- 桌面壳支持 `--instance`、`--data-dir`、`--backend-port`、`--cdp-port` 及对应 `V5_REFERENCE_APP_GO_*` 环境变量；隔离模式下 `data/`、`webview2/`、`window-bounds.json` 与 `single-instance.json` 全部收口在 `--data-dir` 内，绝不越界写入用户主目录。
+- 桌面壳默认采用扁平自包含便携包布局：默认实例根目录恒为程序本体所在目录，默认数据目录恒为其下的 `data/`，绝不按目录名跳级；支持 `--instance`、`--data-dir`、`--backend-port`、`--cdp-port` 及对应 `V5_REFERENCE_APP_GO_*` 环境变量；隔离模式下 `data/`、`webview2/`、`window-bounds.json` 与 `single-instance.json` 全部收口在 `--data-dir` 内，绝不越界写入用户主目录。
 - **非默认覆写一眼可见**：`data_dir_status` 始终返回真实默认数据目录与启动覆写来源，`fw_launch_info` 返回全部当前生效的非默认覆写明细；存在任意非默认覆写时，前端顶栏显示可点击状态徽章、设置页「概览」与「数据」面板显著列出覆写值与来源（正常默认启动时保持简洁无噪音）。
 - Go 侧车支持 `-data-dir`、`-token`、`-port`（`0` 为动态分配）及对应 `FW_APP_*` 环境变量，并持有数据目录独占文件锁，并发冲突显式拒绝。
 

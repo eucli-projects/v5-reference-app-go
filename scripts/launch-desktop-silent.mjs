@@ -66,10 +66,26 @@ const runDir = path.join(tempDir, 'app')
 const targetExe = path.join(runDir, 'v5-reference-app-go.exe')
 const poisonWebviewDir = path.join(tempDir, 'poison-webview2-env')
 
+const RUNTIME_TOP_LEVEL_ENTRIES = new Set([
+  'data',
+  'webview2',
+  'window-bounds.json',
+  'single-instance.json',
+  'launch.local.json',
+])
+
 fs.rmSync(runDir, { recursive: true, force: true })
 fs.rmSync(poisonWebviewDir, { recursive: true, force: true })
 fs.mkdirSync(runDir, { recursive: true })
-fs.cpSync(sourceAppDir, runDir, { recursive: true })
+fs.cpSync(sourceAppDir, runDir, {
+  recursive: true,
+  filter: (src) => {
+    const rel = path.relative(sourceAppDir, src)
+    if (!rel || rel === '.') return true
+    const top = rel.split(path.sep)[0].toLowerCase()
+    return !RUNTIME_TOP_LEVEL_ENTRIES.has(top)
+  },
+})
 
 log(`源应用目录：${sourceAppDir}`)
 log(`隔离应用目录：${runDir}`)

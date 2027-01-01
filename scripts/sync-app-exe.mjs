@@ -54,7 +54,6 @@ async function main() {
     profile: result.profile,
     version: result.version,
     stageDir: result.stageDir,
-    packageDir: result.packageDir,
     executablePath: result.executablePath,
     manifestPath: result.manifestPath,
   }))

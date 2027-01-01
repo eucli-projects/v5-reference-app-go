@@ -11,7 +11,12 @@ export const V5_APP_MANIFEST_PATH = path.join(rootDir, V5_APP_MANIFEST_FILE)
 export const V5_APP_BUILD_CONFIG_FILE = 'fw-app.build.json'
 export const DEFAULT_V5_APP_PROFILE = 'release'
 export const V5_APP_PROFILE_IDS = ['release', 'dev']
-const RESERVED_STAGE_ENTRY_NAMES = new Set(['package', 'data'])
+
+// 扁平便携包顶层保留目录名（大小写不敏感匹配）：
+// data 与 webview2 为运行态用户目录，package 为历史布局保留名；默认禁止打包写入，
+// 仅在 fw-app.json 通过通用字段 reservedNameExemptions 显式声明时放行。
+export const RESERVED_PACKAGE_ENTRY_NAMES = Object.freeze(['data', 'webview2', 'package'])
+const RESERVED_PACKAGE_ENTRY_SET = new Set(RESERVED_PACKAGE_ENTRY_NAMES)
 
 export function isSafeId(id) {
   return /^[A-Za-z0-9_-]+$/.test(String(id || '').trim())
@@ -35,22 +40,55 @@ export function normalizeRel(raw, field) {
   return rel
 }
 
-function pathStartsWithReservedStageEntry(rel) {
-  const first = String(rel || '').split('/')[0]
-  return RESERVED_STAGE_ENTRY_NAMES.has(first)
+export function isReservedPackageEntryName(name) {
+  const normalized = String(name || '').trim().toLowerCase()
+  return normalized !== '' && RESERVED_PACKAGE_ENTRY_SET.has(normalized)
 }
 
-function assertNotReservedPackagePath(rel, field) {
-  if (pathStartsWithReservedStageEntry(rel)) {
-    throw new Error(`${field} 不允许写入 staging 容器保留目录: ${rel}`)
+export function isReservedNameExempted(exemptions, name) {
+  const target = String(name || '').trim().toLowerCase()
+  if (!target || !Array.isArray(exemptions)) return false
+  return exemptions.some(item => String(item?.name || '').trim().toLowerCase() === target)
+}
+
+export function parseReservedNameExemptions(value, field = 'reservedNameExemptions') {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) throw new Error(`${field} 必须是数组`)
+
+  const seen = new Set()
+  return value.map((item, index) => {
+    const where = `${field}[${index}]`
+    const entry = assertPlainObject(item, where)
+    assertKnownKeys(entry, where, ['name', 'reason'])
+
+    const name = requiredStrictString(entry.name, `${where}.name`, 80)
+    const reason = requiredStrictString(entry.reason, `${where}.reason`, 240)
+    if (name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
+      throw new Error(`${where}.name 必须是单个目录名: ${name}`)
+    }
+
+    const dedupeKey = name.toLowerCase()
+    if (seen.has(dedupeKey)) throw new Error(`${where}.name 重复: ${name}`)
+    seen.add(dedupeKey)
+    return { name, reason }
+  })
+}
+
+export function assertNotReservedPackagePath(rel, field, reservedNameExemptions = []) {
+  const first = String(rel || '').split('/')[0]
+  const lower = first.toLowerCase()
+  if (RESERVED_PACKAGE_ENTRY_SET.has(lower) && !isReservedNameExempted(reservedNameExemptions, lower)) {
+    throw new Error(
+      `${field} 不允许写入保留目录 ${lower}（若确需打包该目录，请在 fw-app.json 的 reservedNameExemptions 中显式声明）: ${rel}`,
+    )
   }
 }
 
 function normalizeStageDir(raw, field) {
   const rel = normalizeRel(raw, field)
   const last = rel.split('/').at(-1)
-  if (RESERVED_STAGE_ENTRY_NAMES.has(last)) {
-    throw new Error(`${field} 必须是 app 容器目录，不能以保留目录 ${last} 结尾`)
+  if (isReservedPackageEntryName(last)) {
+    throw new Error(`${field} 不能以保留目录 ${last} 结尾`)
   }
   return rel
 }
@@ -73,6 +111,15 @@ function assertKnownKeys(value, field, allowed) {
 
 function requiredString(value, field, maxLength = 240) {
   const out = String(value || '').trim()
+  if (!out) throw new Error(`${field} 不能为空`)
+  if (out.length > maxLength) throw new Error(`${field} 长度不能超过 ${maxLength}`)
+  return out
+}
+
+function requiredStrictString(value, field, maxLength = 240) {
+  if (value === undefined || value === null) throw new Error(`${field} 不能为空`)
+  if (typeof value !== 'string') throw new Error(`${field} 必须是字符串`)
+  const out = value.trim()
   if (!out) throw new Error(`${field} 不能为空`)
   if (out.length > maxLength) throw new Error(`${field} 长度不能超过 ${maxLength}`)
   return out
@@ -105,7 +152,7 @@ function validateCommands(value, field) {
   })
 }
 
-function validatePackageFiles(value, field) {
+function validatePackageFiles(value, field, reservedNameExemptions) {
   if (!Array.isArray(value) || value.length === 0) throw new Error(`${field} 必须是非空数组`)
   const seenTo = new Set()
   return value.map((entry, index) => {
@@ -113,31 +160,34 @@ function validatePackageFiles(value, field) {
     assertKnownKeys(item, `${field}[${index}]`, ['from', 'to'])
     const from = normalizeRel(requiredString(item.from, `${field}[${index}].from`, 300), `${field}[${index}].from`)
     const to = normalizeRel(requiredString(item.to, `${field}[${index}].to`, 300), `${field}[${index}].to`)
-    if (to === 'fw-app.json') throw new Error(`${field}[${index}].to 不能覆盖 fw-app.json`)
-    assertNotReservedPackagePath(to, `${field}[${index}].to`)
-    if (seenTo.has(to)) throw new Error(`${field}[${index}].to 重复: ${to}`)
-    seenTo.add(to)
+    if (to.toLowerCase() === V5_APP_MANIFEST_FILE) {
+      throw new Error(`${field}[${index}].to 不能覆盖 ${V5_APP_MANIFEST_FILE}`)
+    }
+    assertNotReservedPackagePath(to, `${field}[${index}].to`, reservedNameExemptions)
+    const dedupeKey = to.toLowerCase()
+    if (seenTo.has(dedupeKey)) throw new Error(`${field}[${index}].to 重复: ${to}`)
+    seenTo.add(dedupeKey)
     return { from, to }
   })
 }
 
-function validatePackageProfile(value, field) {
+function validatePackageProfile(value, field, reservedNameExemptions) {
   const profile = assertPlainObject(value, field)
   assertKnownKeys(profile, field, ['build', 'stageDir', 'files'])
   return {
     buildCommand: validateBuildCommand(profile.build, `${field}.build`),
     stageDir: normalizeStageDir(requiredString(profile.stageDir, `${field}.stageDir`, 240), `${field}.stageDir`),
-    files: validatePackageFiles(profile.files, `${field}.files`),
+    files: validatePackageFiles(profile.files, `${field}.files`, reservedNameExemptions),
   }
 }
 
-function validatePackageProfiles(value, field) {
+function validatePackageProfiles(value, field, reservedNameExemptions) {
   const profiles = assertPlainObject(value, field)
   assertKnownKeys(profiles, field, V5_APP_PROFILE_IDS)
   const out = {}
   for (const profileId of V5_APP_PROFILE_IDS) {
     if (!(profileId in profiles)) throw new Error(`${field}.${profileId} 缺失`)
-    out[profileId] = validatePackageProfile(profiles[profileId], `${field}.${profileId}`)
+    out[profileId] = validatePackageProfile(profiles[profileId], `${field}.${profileId}`, reservedNameExemptions)
   }
   return out
 }
@@ -159,6 +209,7 @@ export function normalizeV5AppManifest(raw, { appDir, expectedId, manifestPath }
     'versionSource',
     'package',
     'commands',
+    'reservedNameExemptions',
   ])
 
   const type = requiredString(manifest.type, 'type', 24)
@@ -170,11 +221,19 @@ export function normalizeV5AppManifest(raw, { appDir, expectedId, manifestPath }
   if (!isSafeId(id)) throw new Error(`app id 不合法: ${id}`)
   if (id !== expectedId) throw new Error(`发布声明 id 与预期不一致: manifest=${id}, expected=${expectedId}`)
 
+  const reservedNameExemptions = parseReservedNameExemptions(
+    manifest.reservedNameExemptions,
+    'reservedNameExemptions',
+  )
+
   const pkg = assertPlainObject(manifest.package, 'package')
   assertKnownKeys(pkg, 'package', ['windowsExecutable', 'icon'])
   const executable = normalizeRel(requiredString(pkg.windowsExecutable, 'package.windowsExecutable', 240), 'package.windowsExecutable')
-  assertNotReservedPackagePath(executable, 'package.windowsExecutable')
+  assertNotReservedPackagePath(executable, 'package.windowsExecutable', reservedNameExemptions)
   if (!executable.toLowerCase().endsWith('.exe')) throw new Error('package.windowsExecutable 必须指向 .exe')
+
+  const icon = normalizeRel(requiredString(pkg.icon, 'package.icon', 240), 'package.icon')
+  assertNotReservedPackagePath(icon, 'package.icon', reservedNameExemptions)
 
   return {
     appDir,
@@ -185,19 +244,17 @@ export function normalizeV5AppManifest(raw, { appDir, expectedId, manifestPath }
     description: requiredString(manifest.description, 'description', 500),
     versionSource: normalizeRel(requiredString(manifest.versionSource, 'versionSource', 240), 'versionSource'),
     executable,
-    icon: (() => {
-      const icon = normalizeRel(requiredString(pkg.icon, 'package.icon', 240), 'package.icon')
-      assertNotReservedPackagePath(icon, 'package.icon')
-      return icon
-    })(),
+    icon,
     commands: validateCommands(manifest.commands, 'commands'),
+    reservedNameExemptions,
   }
 }
 
-export function normalizeV5AppBuildConfig(raw, { buildPath }) {
+export function normalizeV5AppBuildConfig(raw, { buildPath, reservedNameExemptions = [] }) {
   const config = assertPlainObject(raw, buildPath)
   assertKnownKeys(config, buildPath, ['profiles'])
-  return { buildPath, profiles: validatePackageProfiles(config.profiles, 'profiles') }
+  const exemptions = parseReservedNameExemptions(reservedNameExemptions, 'reservedNameExemptions')
+  return { buildPath, profiles: validatePackageProfiles(config.profiles, 'profiles', exemptions) }
 }
 
 async function readRequiredJson(filePath, label) {
@@ -216,7 +273,10 @@ export async function loadAppConfig() {
   const manifest = await readRequiredJson(manifestPath, 'v5 app 应用清单')
   const buildConfig = await readRequiredJson(buildPath, 'v5 app 构建配置')
   const normalizedManifest = normalizeV5AppManifest(manifest, { appDir, expectedId: manifest.id, manifestPath })
-  const normalizedBuild = normalizeV5AppBuildConfig(buildConfig, { buildPath })
+  const normalizedBuild = normalizeV5AppBuildConfig(buildConfig, {
+    buildPath,
+    reservedNameExemptions: normalizedManifest.reservedNameExemptions,
+  })
   validateProfileExecutableMappings(normalizedBuild.profiles, normalizedManifest.executable)
   return { ...normalizedManifest, ...normalizedBuild }
 }

@@ -14,7 +14,7 @@ import { restoreSchemaDir, snapshotSchemaDir, withSchemaGuard } from '../schema-
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(TEST_DIR, '..', '..', '..')
 const RUN_SCRIPT = path.resolve(TEST_DIR, '..', 'run.mjs')
-const DEV_PACKAGE_DIR = path.join(REPO_ROOT, 'dist-app', 'v5-windows-dev', 'package')
+const DEV_PACKAGE_DIR = path.join(REPO_ROOT, 'dist-app', 'v5-windows-dev')
 const DEV_APP_EXE = path.join(DEV_PACKAGE_DIR, 'v5-reference-app-go.exe')
 const DEV_BACKEND_EXE = path.join(DEV_PACKAGE_DIR, 'v5-reference-app-go-backend.exe')
 
@@ -47,7 +47,7 @@ test('parseArgs handles defaults, all standard flags, and preset options', () =>
     '--stop-on-stdin-eof',
     '--instance',
     'preview_01.test-a',
-    '--exe=./dist-app/v5-windows-dev/package/v5-reference-app-go.exe',
+    '--exe=./dist-app/v5-windows-dev/v5-reference-app-go.exe',
     '--data-dir',
     './tmp-data-dir',
     '--ready-file=./tmp-ready.json',
@@ -62,7 +62,7 @@ test('parseArgs handles defaults, all standard flags, and preset options', () =>
   assert.equal(parsed.instance, 'preview_01.test-a')
   assert.equal(
     parsed.exe,
-    path.resolve('./dist-app/v5-windows-dev/package/v5-reference-app-go.exe'),
+    path.resolve('./dist-app/v5-windows-dev/v5-reference-app-go.exe'),
   )
   assert.equal(parsed.dataDir, path.resolve('./tmp-data-dir'))
   assert.equal(parsed.readyFile, path.resolve('./tmp-ready.json'))

@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | `outputs.rustTargetDir` | Rust 编译目录，Rust 与 Tauri 的编译产物都落在这里 | `src-tauri/target` |
 | `outputs.packageOutDir` | 发版包（ZIP）输出目录 | `.tmp/dist-v5-apps` |
-| `outputs.packageStageDir` | 发版暂存目录，只影响正式发版，开发装配目录不动 | `dist-app/v5-windows` |
+| `outputs.packageStageDir` | 正式发版扁平暂存目录，只影响正式发版，开发装配目录不动 | `dist-app/v5-windows` |
 
 ## 错误行为
 

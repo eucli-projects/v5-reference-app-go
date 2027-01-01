@@ -18,6 +18,7 @@ import {
   attachPageTarget,
   captureScreenshot,
   collectDiagnostics,
+  copyStagedAppDir,
   createSession,
   evaluate,
   fetchJson,
@@ -37,8 +38,8 @@ const APP_EXE_NAME = 'v5-reference-app-go.exe'
 const REPORT_NAME = 'verify-desktop-silent.report.json'
 const SCREENSHOT_NAME = 'desktop-silent.png'
 const APP_DIR_CANDIDATES = [
-  'dist-app/v5-windows/package',
-  'dist-app/v5-windows-dev/package',
+  'dist-app/v5-windows',
+  'dist-app/v5-windows-dev',
 ]
 const APP_PAGE_URL_PREFIXES = ['http://tauri.localhost', 'http://127.0.0.1']
 const INFRA_WINDOW_CLASSES = ['Tao Thread Event Target', 'IME', 'MSCTFIME UI']
@@ -327,7 +328,7 @@ async function runVerification(options) {
   }
 
   try {
-    fs.cpSync(sourceAppDir, runDir, { recursive: true })
+    copyStagedAppDir(sourceAppDir, runDir)
     const cdpPort = session.trackPort(await reserveLoopbackPort())
     report.cdpPort = cdpPort
 
