@@ -309,6 +309,10 @@ function validateCommands(commands) {
 }
 
 function buildRuntimeManifest(config, version) {
+  const reservedNameExemptions = parseReservedNameExemptions(
+    config.reservedNameExemptions,
+    'reservedNameExemptions',
+  )
   return {
     type: config.type,
     id: config.id,
@@ -320,6 +324,7 @@ function buildRuntimeManifest(config, version) {
       icon: normalizeRel(config.icon, 'icon'),
     },
     commands: validateCommands(config.commands || []),
+    ...(reservedNameExemptions.length > 0 ? { reservedNameExemptions } : {}),
   }
 }
 

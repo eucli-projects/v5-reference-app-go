@@ -16,6 +16,8 @@ export const V5_APP_PROFILE_IDS = ['release', 'dev']
 // data 与 webview2 为运行态用户目录，package 为历史布局保留名；默认禁止打包写入，
 // 仅在 fw-app.json 通过通用字段 reservedNameExemptions 显式声明时放行。
 export const RESERVED_PACKAGE_ENTRY_NAMES = Object.freeze(['data', 'webview2', 'package'])
+export const RESERVED_EXEMPTION_NAME_MAX_LENGTH = 64
+export const RESERVED_EXEMPTION_REASON_MAX_LENGTH = 240
 const RESERVED_PACKAGE_ENTRY_SET = new Set(RESERVED_PACKAGE_ENTRY_NAMES)
 
 export function isSafeId(id) {
@@ -61,8 +63,8 @@ export function parseReservedNameExemptions(value, field = 'reservedNameExemptio
     const entry = assertPlainObject(item, where)
     assertKnownKeys(entry, where, ['name', 'reason'])
 
-    const name = requiredStrictString(entry.name, `${where}.name`, 80)
-    const reason = requiredStrictString(entry.reason, `${where}.reason`, 240)
+    const name = requiredStrictString(entry.name, `${where}.name`, RESERVED_EXEMPTION_NAME_MAX_LENGTH)
+    const reason = requiredStrictString(entry.reason, `${where}.reason`, RESERVED_EXEMPTION_REASON_MAX_LENGTH)
     if (name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
       throw new Error(`${where}.name 必须是单个目录名: ${name}`)
     }

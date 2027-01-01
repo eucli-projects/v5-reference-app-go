@@ -9,6 +9,7 @@ import {
   stageV5AppPackage,
   syncV5AppExecutable,
 } from '../lib/v5-app-packaging.mjs'
+import { copySilentAppDir } from '../launch-desktop-silent.mjs'
 
 const ZIP_EOCD_SIG = 0x06054b50
 const ZIP_CEN_SIG = 0x02014b50
@@ -133,6 +134,7 @@ test('stageV5AppPackage 采用扁平布局直接落入 stageDir，绝不嵌套 p
     assert.equal(manifest.id, 'sample-app')
     assert.equal(manifest.version, '1.2.3')
     assert.equal(manifest.package.windowsExecutable, 'sample.exe')
+    assert.equal(Object.hasOwn(manifest, 'reservedNameExemptions'), false, '未声明豁免时不应写入 reservedNameExemptions 键')
 
     await assert.rejects(() => fs.access(path.join(expectedStageDir, 'package')))
   } finally {
@@ -203,6 +205,8 @@ test('buildV5AppPackage 产出扁平纯净 ZIP：不混入 stageDir 已有用户
       'sample.exe',
     ])
     assert.equal(entries.get('sample.exe').toString('utf8'), 'exe-release')
+    const zippedManifest = JSON.parse(entries.get('fw-app.json').toString('utf8'))
+    assert.equal(Object.hasOwn(zippedManifest, 'reservedNameExemptions'), false, '默认 ZIP 清单不应包含 reservedNameExemptions 键')
   } finally {
     await fs.rm(root, { recursive: true, force: true })
   }
@@ -249,9 +253,20 @@ test('打包阶段默认拦截未豁免顶层保留目录，且对 reservedNameE
     assert.equal(await fs.readFile(path.join(stageDir, 'data', 'runtime.bin'), 'utf8'), 'runtime-payload-v1')
     assert.equal(await fs.readFile(path.join(stageDir, 'data', 'user-keep.txt'), 'utf8'), 'keep-me')
 
+    const expectedExemptions = [{ name: 'data', reason: '应用必需的只读运行资源目录' }]
+    const stagedManifest = JSON.parse(await fs.readFile(path.join(stageDir, 'fw-app.json'), 'utf8'))
+    assert.deepEqual(stagedManifest.reservedNameExemptions, expectedExemptions)
+
     const entries = await listZipEntries(result.zipPath)
     assert.equal(entries.get('data/runtime.bin')?.toString('utf8'), 'runtime-payload-v1')
     assert.equal(entries.has('data/user-keep.txt'), false, 'ZIP 不应混入 stageDir 中原有的用户文件')
+    const zippedManifest = JSON.parse(entries.get('fw-app.json').toString('utf8'))
+    assert.deepEqual(zippedManifest.reservedNameExemptions, expectedExemptions)
+
+    // 同步入口 exe 在带 reservedNameExemptions 的目录上也能通过清单一致性校验
+    await fs.writeFile(path.join(root, 'inputs', 'sample.exe'), 'exe-v2-exempted', 'utf8')
+    await syncV5AppExecutable(config, { noBuild: true, validateArtifacts: false, stageDir })
+    assert.equal(await fs.readFile(path.join(stageDir, 'sample.exe'), 'utf8'), 'exe-v2-exempted')
   } finally {
     await fs.rm(root, { recursive: true, force: true })
   }
@@ -308,6 +323,41 @@ test('syncV5AppExecutable 在扁平 stageDir 且共存用户 data/ 与 webview2/
     assert.equal(await fs.readFile(path.join(stageDir, 'sample.exe'), 'utf8'), 'exe-v2-hot')
     assert.equal(await fs.readFile(path.join(stageDir, 'data', 'settings.json'), 'utf8'), '{"ok":1}')
     assert.equal(await fs.readFile(path.join(stageDir, 'webview2', 'state.bin'), 'utf8'), 'alive')
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('copySilentAppDir 尊重 fw-app.json 的 reservedNameExemptions，同时跳过未豁免运行态条目', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'v5-silent-copy-test-'))
+  try {
+    const src = path.join(root, 'staged')
+    const dst = path.join(root, 'isolated')
+    await fs.mkdir(path.join(src, 'data', 'bundle'), { recursive: true })
+    await fs.mkdir(path.join(src, 'webview2'), { recursive: true })
+    await fs.writeFile(path.join(src, 'v5-reference-app-go.exe'), 'exe', 'utf8')
+    await fs.writeFile(
+      path.join(src, 'fw-app.json'),
+      JSON.stringify({
+        id: 'sample',
+        reservedNameExemptions: [{ name: 'DATA', reason: '应用只读运行资源目录' }],
+      }),
+      'utf8',
+    )
+    await fs.writeFile(path.join(src, 'data', 'bundle', 'assets.dat'), 'readonly-asset', 'utf8')
+    await fs.writeFile(path.join(src, 'webview2', 'cache.bin'), 'cache', 'utf8')
+    await fs.writeFile(path.join(src, 'window-bounds.json'), '{}', 'utf8')
+    await fs.writeFile(path.join(src, 'single-instance.json'), '{}', 'utf8')
+    await fs.writeFile(path.join(src, 'launch.local.json'), '{}', 'utf8')
+
+    copySilentAppDir(src, dst)
+
+    assert.equal(await fs.readFile(path.join(dst, 'v5-reference-app-go.exe'), 'utf8'), 'exe')
+    assert.equal(await fs.readFile(path.join(dst, 'data', 'bundle', 'assets.dat'), 'utf8'), 'readonly-asset')
+    await assert.rejects(() => fs.access(path.join(dst, 'webview2')))
+    await assert.rejects(() => fs.access(path.join(dst, 'window-bounds.json')))
+    await assert.rejects(() => fs.access(path.join(dst, 'single-instance.json')))
+    await assert.rejects(() => fs.access(path.join(dst, 'launch.local.json')))
   } finally {
     await fs.rm(root, { recursive: true, force: true })
   }

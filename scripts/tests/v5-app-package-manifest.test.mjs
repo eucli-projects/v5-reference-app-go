@@ -159,6 +159,8 @@ test('reservedNameExemptions 严格校验结构、必填项、路径段与重复
     [[{ name: 'data/sub', reason: 'slash' }], /必须是单个目录名/],
     [[{ name: 'data\\sub', reason: 'backslash' }], /必须是单个目录名/],
     [[{ name: 'data', reason: 'first' }, { name: 'DATA', reason: 'dup' }], /\.name 重复/],
+    [[{ name: 'a'.repeat(65), reason: 'too long name' }], /\.name 长度不能超过 64/],
+    [[{ name: 'data', reason: 'r'.repeat(241) }], /\.reason 长度不能超过 240/],
   ]
 
   for (const [badValue, expectedPattern] of cases) {
@@ -171,6 +173,14 @@ test('reservedNameExemptions 严格校验结构、必填项、路径段与重复
       `预期拒绝非法 reservedNameExemptions: ${JSON.stringify(badValue)}`,
     )
   }
+
+  // 边界长度（name=64、reason=240）应合法通过
+  const boundaryExemption = [{ name: 'a'.repeat(64), reason: 'r'.repeat(240) }]
+  const accepted = normalizeV5AppManifest(
+    sampleManifest({ reservedNameExemptions: boundaryExemption }),
+    { appDir: 'C:/sample', expectedId: 'sample', manifestPath: 'fw-app.json' },
+  )
+  assert.deepEqual(accepted.reservedNameExemptions, boundaryExemption)
 })
 
 test('构建配置缺少 profile 时快速失败', () => {

@@ -59,6 +59,42 @@ test('paths: copyStagedAppDir copies flat app binaries and skips top-level runti
   }
 })
 
+test('paths: copyStagedAppDir preserves top-level dirs exempted in fw-app.json reservedNameExemptions', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'localinst-copy-exempted-'))
+  try {
+    const src = path.join(root, 'staged')
+    const dst = path.join(root, 'isolated')
+    fs.mkdirSync(path.join(src, 'data', 'assets'), { recursive: true })
+    fs.mkdirSync(path.join(src, 'webview2', 'EBWebView'), { recursive: true })
+
+    fs.writeFileSync(path.join(src, 'v5-reference-app-go.exe'), 'exe', 'utf8')
+    fs.writeFileSync(
+      path.join(src, 'fw-app.json'),
+      JSON.stringify({
+        id: 'sample',
+        reservedNameExemptions: [{ name: 'Data', reason: '应用只读运行资源目录' }],
+      }),
+      'utf8',
+    )
+    fs.writeFileSync(path.join(src, 'data', 'assets', 'bundle.bin'), 'runtime-data', 'utf8')
+    fs.writeFileSync(path.join(src, 'webview2', 'EBWebView', 'cache.bin'), 'cache', 'utf8')
+    fs.writeFileSync(path.join(src, 'window-bounds.json'), '{}', 'utf8')
+    fs.writeFileSync(path.join(src, 'single-instance.json'), '{}', 'utf8')
+    fs.writeFileSync(path.join(src, 'launch.local.json'), '{}', 'utf8')
+
+    copyStagedAppDir(src, dst)
+
+    assert.equal(fs.existsSync(path.join(dst, 'v5-reference-app-go.exe')), true)
+    assert.equal(fs.readFileSync(path.join(dst, 'data', 'assets', 'bundle.bin'), 'utf8'), 'runtime-data')
+    assert.equal(fs.existsSync(path.join(dst, 'webview2')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'window-bounds.json')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'single-instance.json')), false)
+    assert.equal(fs.existsSync(path.join(dst, 'launch.local.json')), false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('ports: reserveLoopbackPorts yields distinct ports and occupyLoopbackPort detects listening/closed', async () => {
   const ports = await reserveLoopbackPorts(4)
   assert.equal(ports.length, 4)
